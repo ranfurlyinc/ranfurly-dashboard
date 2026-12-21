@@ -1,0 +1,574 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptNumber(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    function isOptBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function isOptBoundedList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptMap(data, field) {
+      return !(field in data) || (data[field] is map);
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == '19jzbcs0085@uetpeshawar.edu.pk';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isWorkspaceMember() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function hasValidCommonTimestampsCreate(data) {
+      return data.createdBy is string &&
+             data.createdBy == request.auth.uid &&
+             data.createdAt == request.time &&
+             data.updatedAt == request.time;
+    }
+
+    function hasValidCommonTimestampsUpdate() {
+      return incoming().createdBy == existing().createdBy &&
+             incoming().createdAt == existing().createdAt &&
+             incoming().updatedAt == request.time;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidTeamMember(data) {
+      return data.uid is string && isValidId(data.uid) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.role in ['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Business Development Executive', 'Technical Lead', 'Project Manager', 'Finance'] &&
+             data.active is bool &&
+             isOptString(data, 'title', 120) &&
+             isOptString(data, 'department', 80) &&
+             isOptString(data, 'initials', 4) &&
+             data.keys().hasAll(['uid', 'fullName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'fullName', 'title', 'department', 'role', 'initials', 'active', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidPrivateInfo(data) {
+      return data.uid is string && isValidId(data.uid) &&
+             data.email is string && data.email.size() <= 160 &&
+             isOptString(data, 'phone', 40) &&
+             data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']);
+    }
+
+    function isValidCompany(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 180 &&
+             data.industry is string && data.industry.size() <= 100 &&
+             data.country is string && data.country.size() <= 80 &&
+             data.researchStatus in ['Not Started', 'In Progress', 'Completed', 'Approved', 'Needs Update'] &&
+             data.relationshipStatus in ['Prospect', 'Engaged', 'Active Opportunity', 'Active Client', 'Former Client', 'Dormant'] &&
+             data.accountOwnerId is string && isValidId(data.accountOwnerId) &&
+             data.archived is bool &&
+             isOptString(data, 'companyCode', 40) &&
+             isOptString(data, 'website', 240) &&
+             isOptString(data, 'domainNormalized', 160) &&
+             isOptString(data, 'subIndustry', 100) &&
+             isOptString(data, 'city', 80) &&
+             isOptString(data, 'companySize', 40) &&
+             isOptString(data, 'parentOrg', 140) &&
+             isOptString(data, 'subsidiaries', 300) &&
+             isOptString(data, 'businessDescription', 2000) &&
+             isOptString(data, 'businessModel', 500) &&
+             isOptString(data, 'linkedIn', 240) &&
+             isOptString(data, 'socialProfiles', 500) &&
+             isOptString(data, 'notes', 3000) &&
+             isOptNumber(data, 'employeeCount') &&
+             isOptBool(data, 'isClient') &&
+             isOptBoundedList(data, 'operatingRegions', 20) &&
+             data.keys().hasAll(['name', 'industry', 'country', 'researchStatus', 'relationshipStatus', 'accountOwnerId', 'archived', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['companyCode', 'name', 'website', 'domainNormalized', 'industry', 'subIndustry', 'country', 'city', 'operatingRegions', 'companySize', 'employeeCount', 'parentOrg', 'subsidiaries', 'businessDescription', 'businessModel', 'linkedIn', 'socialProfiles', 'researchStatus', 'relationshipStatus', 'accountOwnerId', 'notes', 'isClient', 'archived', 'createdBy', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidContact(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 140 &&
+             data.decisionRole in ['Economic Buyer', 'Decision Maker', 'Technical Evaluator', 'Business Influencer', 'Department Head', 'Procurement', 'End User', 'Gatekeeper', 'Other'] &&
+             data.influenceLevel in ['High', 'Medium', 'Low'] &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.archived is bool &&
+             isOptString(data, 'jobTitle', 140) &&
+             isOptString(data, 'department', 100) &&
+             isOptString(data, 'linkedIn', 240) &&
+             isOptString(data, 'email', 160) &&
+             isOptString(data, 'phone', 40) &&
+             isOptString(data, 'country', 80) &&
+             isOptString(data, 'location', 120) &&
+             isOptString(data, 'relationshipStrength', 40) &&
+             isOptString(data, 'source', 100) &&
+             isOptString(data, 'lastInteractionAt', 40) &&
+             isOptString(data, 'notes', 2000) &&
+             data.keys().hasAll(['companyId', 'fullName', 'decisionRole', 'influenceLevel', 'ownerId', 'archived', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['companyId', 'fullName', 'jobTitle', 'department', 'linkedIn', 'email', 'phone', 'country', 'location', 'decisionRole', 'influenceLevel', 'relationshipStrength', 'source', 'lastInteractionAt', 'ownerId', 'notes', 'archived', 'createdBy', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidResearch(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.status in ['Draft', 'In Review', 'Approved', 'Archived'] &&
+             data.archived is bool &&
+             isOptString(data, 'reportCode', 40) &&
+             isOptString(data, 'reportDate', 40) &&
+             isOptString(data, 'summary', 4000) &&
+             isOptString(data, 'businessProfile', 2000) &&
+             isOptString(data, 'businessModel', 2000) &&
+             isOptString(data, 'operations', 2000) &&
+             isOptString(data, 'industryOverview', 2000) &&
+             isOptString(data, 'competitorAnalysis', 2000) &&
+             isOptString(data, 'digitalPresence', 2000) &&
+             isOptString(data, 'technologyLandscape', 2000) &&
+             isOptString(data, 'leadershipNotes', 2000) &&
+             isOptString(data, 'challenges', 2000) &&
+             isOptString(data, 'opportunitiesIdentified', 2000) &&
+             isOptString(data, 'limitations', 1500) &&
+             isOptString(data, 'recommendations', 2000) &&
+             isOptString(data, 'approvedBy', 128) &&
+             isOptBoundedList(data, 'sources', 30) &&
+             isOptBoundedList(data, 'findings', 30) &&
+             isOptBoundedList(data, 'attachments', 20);
+    }
+
+    function isValidAssessment(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.audience in ['Internal', 'Client-Facing'] &&
+             data.priority in ['Critical', 'High', 'Medium', 'Low'] &&
+             data.archived is bool &&
+             isOptString(data, 'assessmentCode', 40) &&
+             isOptString(data, 'researchReportId', 128) &&
+             isOptString(data, 'assessmentDate', 40) &&
+             isOptString(data, 'scope', 2000) &&
+             isOptString(data, 'implications', 2000) &&
+             isOptString(data, 'recommendations', 2000) &&
+             isOptString(data, 'limitations', 1500) &&
+             isOptString(data, 'overallConfidence', 40) &&
+             isOptBoundedList(data, 'findings', 30);
+    }
+
+    function isValidOpportunity(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.serviceCategory in ['Web Products & Custom Software', 'AI & Intelligent Workflows', 'Cloud & Delivery Engineering'] &&
+             data.estimatedValue is number && data.estimatedValue >= 0 &&
+             data.probability is number && data.probability >= 0 && data.probability <= 100 &&
+             data.stage is string && data.stage.size() >= 1 && data.stage.size() <= 60 &&
+             data.priority in ['Critical', 'High', 'Medium', 'Low'] &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.archived is bool &&
+             isOptString(data, 'oppCode', 40) &&
+             isOptString(data, 'relatedFindingId', 128) &&
+             isOptString(data, 'description', 2000) &&
+             isOptString(data, 'businessProblem', 2000) &&
+             isOptString(data, 'proposedSolution', 2000) &&
+             isOptString(data, 'industry', 100) &&
+             isOptString(data, 'currency', 10) &&
+             isOptNumber(data, 'weightedValue') &&
+             isOptString(data, 'classification', 40) &&
+             isOptString(data, 'complexity', 40) &&
+             isOptString(data, 'technicalOwnerId', 128) &&
+             isOptString(data, 'expectedCloseDate', 40) &&
+             isOptString(data, 'source', 100) &&
+             isOptString(data, 'nextAction', 300) &&
+             isOptString(data, 'nextActionDate', 40) &&
+             isOptString(data, 'competitors', 500) &&
+             isOptString(data, 'risks', 1000) &&
+             isOptString(data, 'dependencies', 1000) &&
+             isOptString(data, 'notes', 2000) &&
+             isOptString(data, 'lossReason', 80) &&
+             isOptString(data, 'lossNotes', 1000) &&
+             isOptBool(data, 'isExpansion') &&
+             isOptMap(data, 'qualificationScores') &&
+             isOptString(data, 'qualificationRecommendation', 40) &&
+             isOptString(data, 'managementApprovedBy', 128) &&
+             isOptBoundedList(data, 'stageHistory', 40);
+    }
+
+    function isValidOutreach(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.activityType in ['LinkedIn Connection', 'LinkedIn Message', 'Email', 'Phone Call', 'Meeting', 'Referral', 'Follow-up', 'Event', 'Other'] &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.archived is bool &&
+             isOptString(data, 'contactId', 128) &&
+             isOptString(data, 'opportunityId', 128) &&
+             isOptString(data, 'date', 40) &&
+             isOptString(data, 'message', 3000) &&
+             isOptString(data, 'outcome', 100) &&
+             isOptString(data, 'nextAction', 300) &&
+             isOptString(data, 'nextActionDate', 40) &&
+             isOptNumber(data, 'sequenceStep');
+    }
+
+    function isValidMeeting(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.status in ['Scheduled', 'Completed', 'Rescheduled', 'Cancelled'] &&
+             data.archived is bool &&
+             isOptString(data, 'opportunityId', 128) &&
+             isOptString(data, 'scheduledAt', 40) &&
+             isOptString(data, 'format', 40) &&
+             isOptString(data, 'agenda', 2000) &&
+             isOptString(data, 'notes', 4000) &&
+             isOptString(data, 'requirements', 2000) &&
+             isOptString(data, 'existingSystems', 1000) &&
+             isOptString(data, 'challenges', 1500) &&
+             isOptString(data, 'desiredOutcomes', 1500) &&
+             isOptString(data, 'budget', 200) &&
+             isOptString(data, 'timeline', 200) &&
+             isOptString(data, 'decisionProcess', 1000) &&
+             isOptString(data, 'risks', 1000) &&
+             isOptString(data, 'followUpActions', 1500) &&
+             isOptBoundedList(data, 'participants', 20) &&
+             isOptMap(data, 'questionnaire');
+    }
+
+    function isValidProposal(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.opportunityId is string && isValidId(data.opportunityId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.version is number && data.version >= 1 &&
+             data.amount is number && data.amount >= 0 &&
+             data.status in ['Draft', 'Internal Review', 'Approved', 'Submitted', 'Under Review', 'Revision Requested', 'Negotiation', 'Accepted', 'Rejected', 'Expired', 'Withdrawn'] &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.archived is bool &&
+             isOptString(data, 'proposalCode', 40) &&
+             isOptString(data, 'proposalType', 80) &&
+             isOptString(data, 'prepDate', 40) &&
+             isOptString(data, 'submissionDate', 40) &&
+             isOptString(data, 'validityDate', 40) &&
+             isOptString(data, 'expectedCloseDate', 40) &&
+             isOptString(data, 'currency', 10) &&
+             isOptString(data, 'approvedBy', 128) &&
+             isOptString(data, 'approvedAt', 40) &&
+             isOptMap(data, 'sections') &&
+             isOptBoundedList(data, 'versionHistory', 20);
+    }
+
+    function isValidNegotiation(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.opportunityId is string && isValidId(data.opportunityId) &&
+             data.proposalId is string && isValidId(data.proposalId) &&
+             data.revisedPricing is number && data.revisedPricing >= 0 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             isOptString(data, 'clientFeedback', 2000) &&
+             isOptString(data, 'requestedChanges', 2000) &&
+             isOptString(data, 'scopeChanges', 1500) &&
+             isOptString(data, 'budgetDiscussion', 1500) &&
+             isOptNumber(data, 'discountPercent') &&
+             isOptString(data, 'notes', 2000) &&
+             isOptString(data, 'pendingApprovals', 500) &&
+             isOptString(data, 'expectedDecisionDate', 40) &&
+             isOptNumber(data, 'finalAgreedAmount') &&
+             isOptString(data, 'status', 60);
+    }
+
+    function isValidContract(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.opportunityId is string && isValidId(data.opportunityId) &&
+             data.proposalId is string && isValidId(data.proposalId) &&
+             data.value is number && data.value >= 0 &&
+             data.status in ['Draft', 'Legal Review', 'Pending Signature', 'Active', 'Completed', 'Terminated'] &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             isOptString(data, 'contractCode', 40) &&
+             isOptString(data, 'currency', 10) &&
+             isOptString(data, 'startDate', 40) &&
+             isOptString(data, 'endDate', 40) &&
+             isOptString(data, 'paymentTerms', 500) &&
+             isOptString(data, 'signedDocName', 200) &&
+             isOptString(data, 'purchaseOrder', 120) &&
+             isOptString(data, 'approvedBy', 128);
+    }
+
+    function isValidTask(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.assignedToId is string && isValidId(data.assignedToId) &&
+             data.priority in ['Critical', 'High', 'Medium', 'Low'] &&
+             data.status in ['Not Started', 'In Progress', 'Waiting', 'Completed', 'Cancelled'] &&
+             data.dueDate is string && data.dueDate.size() <= 40 &&
+             data.archived is bool &&
+             isOptString(data, 'description', 2000) &&
+             isOptString(data, 'companyId', 128) &&
+             isOptString(data, 'contactId', 128) &&
+             isOptString(data, 'opportunityId', 128) &&
+             isOptString(data, 'proposalId', 128) &&
+             isOptString(data, 'completedAt', 40) &&
+             isOptBool(data, 'isFollowUp');
+    }
+
+    function isValidHandover(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.opportunityId is string && isValidId(data.opportunityId) &&
+             data.status in ['Draft', 'Pending Acceptance', 'Accepted', 'In Delivery'] &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             isOptString(data, 'contractId', 128) &&
+             isOptString(data, 'background', 2000) &&
+             isOptString(data, 'objectives', 2000) &&
+             isOptString(data, 'discoveryNotes', 2000) &&
+             isOptString(data, 'approvedRequirements', 2000) &&
+             isOptString(data, 'finalScope', 2000) &&
+             isOptString(data, 'deliverables', 2000) &&
+             isOptString(data, 'technicalArchitecture', 2000) &&
+             isOptString(data, 'timeline', 500) &&
+             isOptString(data, 'dependencies', 1000) &&
+             isOptString(data, 'risks', 1000) &&
+             isOptString(data, 'commercialCommitments', 1000) &&
+             isOptString(data, 'stakeholders', 1000) &&
+             isOptString(data, 'communicationPlan', 1000) &&
+             isOptString(data, 'acceptedBy', 128) &&
+             isOptBoundedList(data, 'checklist', 25);
+    }
+
+    function isValidClientAccount(data) {
+      return data.companyId is string && isValidId(data.companyId) &&
+             data.accountOwnerId is string && isValidId(data.accountOwnerId) &&
+             data.healthStatus in ['Healthy', 'Watch', 'At Risk'] &&
+             data.renewalDate is string && data.renewalDate.size() <= 40 &&
+             isOptNumber(data, 'activeEngagementCount') &&
+             isOptNumber(data, 'maintenanceOpportunityValue') &&
+             isOptNumber(data, 'expansionOpportunityValue') &&
+             isOptNumber(data, 'satisfactionScore') &&
+             isOptString(data, 'feedbackNotes', 2000) &&
+             isOptString(data, 'lastReviewDate', 40);
+    }
+
+    function isValidConfig(data) {
+      return data.configKey is string && isValidId(data.configKey) &&
+             data.updatedBy is string && data.updatedBy == request.auth.uid &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorId is string && data.actorId == request.auth.uid &&
+             data.actorName is string && data.actorName.size() <= 120 &&
+             data.action is string && data.action.size() <= 80 &&
+             data.entityType is string && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() <= 128 &&
+             data.entityName is string && data.entityName.size() <= 200 &&
+             data.details is string && data.details.size() <= 1000 &&
+             data.createdAt == request.time &&
+             data.keys().hasAll(['actorId', 'actorName', 'action', 'entityType', 'entityId', 'entityName', 'details', 'createdAt']) &&
+             data.keys().hasOnly(['actorId', 'actorName', 'action', 'entityType', 'entityId', 'entityName', 'details', 'createdAt']);
+    }
+
+    // ---- Admins sentinel ----
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (adminId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // ---- Team directory & isolated PII ----
+    match /team_members/{memberId} {
+      allow get: if isValidId(memberId) && (isWorkspaceMember() || (isVerified() && memberId == request.auth.uid));
+      allow list: if isWorkspaceMember() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(memberId) && isValidTeamMember(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId) && isValidTeamMember(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (isVerified() && memberId == request.auth.uid && incoming().role == existing().role && incoming().active == existing().active && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'title', 'department', 'initials', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    match /users/{userId}/private/info {
+      allow get: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin()) && isValidPrivateInfo(incoming()) && incoming().updatedAt == request.time && incoming().uid == userId;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ---- Core CRM Collections ----
+    match /companies/{companyId} {
+      allow get: if isValidId(companyId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(companyId) && isValidCompany(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(companyId) && isValidCompany(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+        isAdmin() ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['companyCode', 'name', 'website', 'domainNormalized', 'industry', 'subIndustry', 'country', 'city', 'operatingRegions', 'companySize', 'employeeCount', 'parentOrg', 'subsidiaries', 'businessDescription', 'businessModel', 'linkedIn', 'socialProfiles', 'researchStatus', 'relationshipStatus', 'accountOwnerId', 'notes', 'isClient', 'archived', 'updatedAt'])
+      );
+      allow delete: if isValidId(companyId) && isAdmin();
+    }
+
+    match /contacts/{contactId} {
+      allow get: if isValidId(contactId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(contactId) && isValidContact(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(contactId) && isValidContact(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+        isAdmin() ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['companyId', 'fullName', 'jobTitle', 'department', 'linkedIn', 'email', 'phone', 'country', 'location', 'decisionRole', 'influenceLevel', 'relationshipStrength', 'source', 'lastInteractionAt', 'ownerId', 'notes', 'archived', 'updatedAt'])
+      );
+      allow delete: if isValidId(contactId) && isAdmin();
+    }
+
+    match /research_reports/{reportId} {
+      allow get: if isValidId(reportId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(reportId) && isValidResearch(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(reportId) && isValidResearch(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+        isAdmin() ||
+        existing().status != 'Archived'
+      );
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /assessments/{assessmentId} {
+      allow get: if isValidId(assessmentId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(assessmentId) && isValidAssessment(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(assessmentId) && isValidAssessment(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow delete: if isValidId(assessmentId) && isAdmin();
+    }
+
+    match /opportunities/{opportunityId} {
+      allow get: if isValidId(opportunityId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(opportunityId) && isValidOpportunity(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(opportunityId) && isValidOpportunity(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+        isAdmin() ||
+        (existing().stage != 'Won' && existing().stage != 'Lost') ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'isExpansion', 'nextAction', 'nextActionDate', 'updatedAt'])
+      );
+      allow delete: if isValidId(opportunityId) && isAdmin();
+    }
+
+    match /outreach/{activityId} {
+      allow get: if isValidId(activityId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(activityId) && isValidOutreach(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(activityId) && isValidOutreach(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow delete: if isValidId(activityId) && isAdmin();
+    }
+
+    match /meetings/{meetingId} {
+      allow get: if isValidId(meetingId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(meetingId) && isValidMeeting(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(meetingId) && isValidMeeting(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow delete: if isValidId(meetingId) && isAdmin();
+    }
+
+    match /proposals/{proposalId} {
+      allow get: if isValidId(proposalId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(proposalId) && isValidProposal(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(proposalId) && isValidProposal(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+        isAdmin() ||
+        existing().status != 'Accepted'
+      );
+      allow delete: if isValidId(proposalId) && isAdmin();
+    }
+
+    match /negotiations/{negotiationId} {
+      allow get: if isValidId(negotiationId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && resource.data.companyId is string;
+      allow create: if isValidId(negotiationId) && isValidNegotiation(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(negotiationId) && isValidNegotiation(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow delete: if isValidId(negotiationId) && isAdmin();
+    }
+
+    match /contracts/{contractId} {
+      allow get: if isValidId(contractId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && resource.data.companyId is string;
+      allow create: if isValidId(contractId) && isValidContract(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(contractId) && isValidContract(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+        isAdmin() ||
+        (existing().status != 'Completed' && existing().status != 'Terminated')
+      );
+      allow delete: if isValidId(contractId) && isAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(taskId) && isValidTask(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(taskId) && isValidTask(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+
+    match /handovers/{handoverId} {
+      allow get: if isValidId(handoverId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && resource.data.companyId is string;
+      allow create: if isValidId(handoverId) && isValidHandover(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(handoverId) && isValidHandover(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow delete: if isValidId(handoverId) && isAdmin();
+    }
+
+    match /client_accounts/{accountId} {
+      allow get: if isValidId(accountId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && resource.data.companyId is string;
+      allow create: if isValidId(accountId) && isValidClientAccount(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
+      allow update: if isValidId(accountId) && isValidClientAccount(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow delete: if isValidId(accountId) && isAdmin();
+    }
+
+    match /config/{configId} {
+      allow get: if isValidId(configId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && resource.data.configKey is string;
+      allow create, update: if isValidId(configId) && isAdmin() && isValidConfig(incoming());
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isWorkspaceMember();
+      allow list: if isWorkspaceMember() && resource.data.actorId is string;
+      allow create: if isValidId(logId) && isWorkspaceMember() && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // Connection probe (read-only dummy doc)
+    match /test/connection {
+      allow get: if true;
+    }
+  }
+}

@@ -1,0 +1,220 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useState } from 'react';
+import type { NavRouteId } from './types/crm';
+import { CrmProvider, useCrm } from './store/crm-context';
+import { ErrorBoundary } from './components/ui/Primitives';
+import { SignInGate } from './components/SignInGate';
+import { Shell } from './components/Shell';
+import { LoadingSkeleton } from './components/ui/DesignSystem';
+import type { QuickCreateKind } from './components/QuickCreateDrawer';
+import {
+  ActivityFeedView,
+  ExecutiveDashboardView,
+  MyDashboardView,
+} from './components/views/OverviewViews';
+import { CompaniesListView, CompanyProfileView } from './components/views/CompanyViews';
+import {
+  AssessmentsView,
+  ContactsView,
+  ResearchReportsView,
+  StakeholderMapsView,
+} from './components/views/ContactsAndIntelViews';
+import {
+  OpportunitiesView,
+  WonLostOpportunitiesView,
+} from './components/views/OpportunitiesViews';
+import {
+  DiscoveryMeetingsView,
+  EngagementPlansView,
+  OutreachView,
+} from './components/views/EngagementViews';
+import {
+  ContractsView,
+  NegotiationsView,
+  ProposalsView,
+} from './components/views/SalesProposalViews';
+import {
+  ActiveClientsView,
+  ProjectHandoverView,
+} from './components/views/DeliveryClientViews';
+import { TasksView } from './components/views/TasksViews';
+import { AnalyticsView } from './components/views/AnalyticsViews';
+import {
+  AdminAuditLogsView,
+  AdminPipelineView,
+  AdminRolesView,
+  AdminServicesView,
+  AdminSettingsView,
+  AdminTeamView,
+  AdminTemplatesView,
+} from './components/views/AdminViews';
+
+function CrmWorkspace() {
+  const { mode, loadingData } = useCrm();
+  const [route, setRoute] = useState<NavRouteId>('exec-dashboard');
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
+  const [designSystemOpen, setDesignSystemOpen] = useState(false);
+  const [quickCreateKind, setQuickCreateKind] = useState<QuickCreateKind | null>(null);
+
+  if (mode === 'unauthenticated') {
+    return <SignInGate />;
+  }
+
+  const navigate = (nextRoute: NavRouteId) => {
+    setSelectedCompanyId(null);
+    setRoute(nextRoute);
+  };
+
+  const openCompany = (companyId: string) => {
+    setSelectedCompanyId(companyId);
+    setRoute('companies');
+  };
+
+  const renderPage = () => {
+    if (loadingData) {
+      return <LoadingSkeleton rows={4} />;
+    }
+
+    if (selectedCompanyId) {
+      return (
+        <CompanyProfileView
+          companyId={selectedCompanyId}
+          onBack={() => setSelectedCompanyId(null)}
+        />
+      );
+    }
+
+    switch (route) {
+      case 'exec-dashboard':
+        return (
+          <ExecutiveDashboardView
+            onNavigate={navigate}
+            onOpenCompany={openCompany}
+            onNewOpportunity={() => setQuickCreateKind('opportunity')}
+            onOpenDesignSystem={() => setDesignSystemOpen(true)}
+          />
+        );
+      case 'my-dashboard':
+        return <MyDashboardView onNavigate={navigate} onOpenCompany={openCompany} />;
+      case 'activity-feed':
+        return <ActivityFeedView />;
+      case 'prospects':
+        return <CompaniesListView prospectsOnly onOpenCompany={openCompany} />;
+      case 'companies':
+        return <CompaniesListView onOpenCompany={openCompany} />;
+      case 'contacts':
+        return <ContactsView onOpenCompany={openCompany} />;
+      case 'research-reports':
+        return <ResearchReportsView />;
+      case 'assessments':
+        return <AssessmentsView />;
+      case 'opportunities':
+        return <OpportunitiesView onOpenCompany={openCompany} />;
+      case 'stakeholder-maps':
+        return <StakeholderMapsView />;
+      case 'engagement-plans':
+        return <EngagementPlansView />;
+      case 'outreach':
+        return <OutreachView />;
+      case 'discovery-meetings':
+        return <DiscoveryMeetingsView />;
+      case 'proposals':
+        return <ProposalsView />;
+      case 'proposal-documents':
+        return <ProposalsView documentsMode />;
+      case 'negotiations':
+        return <NegotiationsView />;
+      case 'contracts':
+        return <ContractsView />;
+      case 'won-opportunities':
+        return <WonLostOpportunitiesView mode="won" />;
+      case 'lost-opportunities':
+        return <WonLostOpportunitiesView mode="lost" />;
+      case 'active-clients':
+        return <ActiveClientsView mode="clients" onOpenCompany={openCompany} />;
+      case 'project-handover':
+        return <ProjectHandoverView />;
+      case 'client-accounts':
+        return <ActiveClientsView mode="accounts" onOpenCompany={openCompany} />;
+      case 'account-development':
+        return <ActiveClientsView mode="development" onOpenCompany={openCompany} />;
+      case 'renewals-expansion':
+        return <ActiveClientsView mode="renewals" onOpenCompany={openCompany} />;
+      case 'my-tasks':
+        return <TasksView mode="mine" />;
+      case 'team-tasks':
+        return <TasksView mode="team" />;
+      case 'follow-ups':
+        return <TasksView mode="follow-ups" />;
+      case 'task-calendar':
+        return <TasksView mode="calendar" />;
+      case 'deadlines':
+        return <TasksView mode="deadlines" />;
+      case 'analytics-bd':
+        return <AnalyticsView mode="bd" />;
+      case 'analytics-pipeline':
+        return <AnalyticsView mode="pipeline" />;
+      case 'analytics-proposals':
+        return <AnalyticsView mode="proposals" />;
+      case 'analytics-team':
+        return <AnalyticsView mode="team" />;
+      case 'analytics-revenue':
+        return <AnalyticsView mode="revenue" />;
+      case 'analytics-conversion':
+        return <AnalyticsView mode="conversion" />;
+      case 'admin-team':
+        return <AdminTeamView />;
+      case 'admin-roles':
+        return <AdminRolesView />;
+      case 'admin-services':
+        return <AdminServicesView />;
+      case 'admin-pipeline':
+        return <AdminPipelineView />;
+      case 'admin-templates':
+        return <AdminTemplatesView />;
+      case 'admin-settings':
+        return <AdminSettingsView />;
+      case 'admin-audit':
+        return <AdminAuditLogsView />;
+      default:
+        return (
+          <ExecutiveDashboardView
+            onNavigate={navigate}
+            onOpenCompany={openCompany}
+            onNewOpportunity={() => setQuickCreateKind('opportunity')}
+            onOpenDesignSystem={() => setDesignSystemOpen(true)}
+          />
+        );
+    }
+  };
+
+  return (
+    <Shell
+      route={route}
+      onNavigate={navigate}
+      onOpenCompany={openCompany}
+      onOpenDesignSystem={() => setDesignSystemOpen(true)}
+      onQuickCreate={(k) => setQuickCreateKind(k)}
+      designSystemOpen={designSystemOpen}
+      onCloseDesignSystem={() => setDesignSystemOpen(false)}
+      quickCreateKind={quickCreateKind}
+      onCloseQuickCreate={() => setQuickCreateKind(null)}
+    >
+      {renderPage()}
+    </Shell>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <CrmProvider>
+        <CrmWorkspace />
+      </CrmProvider>
+    </ErrorBoundary>
+  );
+}

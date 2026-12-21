@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Official RanFurly Brand Tokens — extracted directly from https://www.ranfurly.us/ */
+  --color-brand: #174c3b;
+  --color-brand-hover: #0f392b;
+  --color-brand-deep: #0b3024;
+  --color-brand-accent: #c9ee73;
+  --color-brand-accent-hover: #d8f89b;
+  --color-brand-tint: #edf4e8;
+
+  --color-canvas: #f5f7f5;
+  --color-sidebar: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-secondary: #eef3ed;
+  --color-surface-subtle: #f3f5f1;
+  --color-surface-input: #fbfcfb;
+
+  --color-line: #dfe6e1;
+  --color-line-card: #dce5dc;
+  --color-line-input: #d6e0d9;
+  --color-line-strong: #c9d8c7;
+  --color-line-focus: #88a98e;
+
+  --color-ink: #15231f;
+  --color-ink-secondary: #344b39;
+  --color-ink-muted: #53615a;
+  --color-ink-dim: #68766e;
+
+  /* Semantic & Pillar Accents (from ranfurly.us CSS) */
+  --color-semantic-success: #174c3b;
+  --color-semantic-warning: #806c42;
+  --color-semantic-danger: #9a3c35;
+  --color-semantic-info: #466b74;
+  --color-pillar-1: #86ae58;
+  --color-pillar-2: #83b9a5;
+  --color-pillar-3: #82a7d0;
+  --color-pillar-4: #bb9c7e;
+  --color-pillar-5: #b59dc9;
+}
+
+:root {
+  color-scheme: light;
+  /* Exact ranfurly.us CSS custom properties */
+  --ink: #15231f;
+  --muted: #53615a;
+  --paper: #f5f7f5;
+  --white: #ffffff;
+  --line: #dfe6e1;
+  --green: #174c3b;
+  --lime: #c9ee73;
+  --sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --display: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Semantic CRM tokens */
+  --rf-brand-primary: #174c3b;
+  --rf-brand-primary-hover: #0f392b;
+  --rf-brand-secondary: #0b3024;
+  --rf-brand-accent: #c9ee73;
+  --rf-bg-page: #f5f7f5;
+  --rf-surface-primary: #ffffff;
+  --rf-surface-secondary: #eef3ed;
+  --rf-surface-elevated: #ffffff;
+  --rf-text-primary: #15231f;
+  --rf-text-secondary: #53615a;
+  --rf-text-muted: #68766e;
+  --rf-border-default: #dce5dc;
+  --rf-border-subtle: #dfe6e1;
+  --rf-success: #174c3b;
+  --rf-warning: #806c42;
+  --rf-error: #9a3c35;
+  --rf-info: #466b74;
+  --rf-shadow-card-hover: 0 12px 28px #1c312714;
+  --rf-shadow-popover: 0 10px 24px #1d372712;
+  --rf-focus-ring: 0 0 0 3px #174c3b14;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background-color: var(--rf-bg-page);
+  color: var(--rf-text-primary);
+  font-family: var(--sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--display);
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle light scrollbars matching ranfurly.us palette */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd6ce;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #adc39f;
+}
+
+/* Subtle compositor-only motion */
+@keyframes rf-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rf-enter {
+  animation: rf-fade-in 180ms var(--ease-out-expo) both;
+}
+
+/* Subtle architectural grid inspired by ranfurly.us hero section */
+.rf-hero-grid {
+  background-color: #eef3ed;
+  background-image:
+    linear-gradient(to right, rgba(23, 76, 59, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 76, 59, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-enter {
+    animation: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body,
+  html,
+  #root,
+  main {
+    background: #ffffff !important;
+    color: #15231f !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .print-sheet {
+    background: #ffffff !important;
+    color: #15231f !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .print-sheet * {
+    color: #15231f !important;
+    border-color: #dfe6e1 !important;
+  }
+}

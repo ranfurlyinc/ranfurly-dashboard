@@ -1,0 +1,6 @@
+{
+  "name": "RanFurly Systems CRM",
+  "description": "Enterprise CRM and Business Development Management Platform for RanFurly Systems, Inc.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,313 @@
+{
+  "entities": {
+    "TeamMember": {
+      "title": "Team Member",
+      "description": "Internal RanFurly Systems workspace member profile and RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "maxLength": 80 },
+        "role": {
+          "type": "string",
+          "enum": ["Administrator", "Management", "Business Development Manager", "Research Analyst", "Business Development Executive", "Technical Lead", "Project Manager", "Finance"]
+        },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "User Private Info",
+      "description": "Isolated PII record for a workspace user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Prospective or active client organization managed by RanFurly Systems.",
+      "type": "object",
+      "properties": {
+        "companyCode": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "website": { "type": "string", "maxLength": 240 },
+        "domainNormalized": { "type": "string", "maxLength": 160 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "subIndustry": { "type": "string", "maxLength": 100 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "companySize": { "type": "string", "maxLength": 40 },
+        "employeeCount": { "type": "number" },
+        "researchStatus": { "type": "string", "enum": ["Not Started", "In Progress", "Completed", "Approved", "Needs Update"] },
+        "relationshipStatus": { "type": "string", "enum": ["Prospect", "Engaged", "Active Opportunity", "Active Client", "Former Client", "Dormant"] },
+        "accountOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isClient": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "industry", "country", "researchStatus", "relationshipStatus", "accountOwnerId", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Stakeholder or contact associated with a company.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "jobTitle": { "type": "string", "maxLength": 140 },
+        "department": { "type": "string", "maxLength": 100 },
+        "decisionRole": { "type": "string", "enum": ["Economic Buyer", "Decision Maker", "Technical Evaluator", "Business Influencer", "Department Head", "Procurement", "End User", "Gatekeeper", "Other"] },
+        "influenceLevel": { "type": "string", "enum": ["High", "Medium", "Low"] },
+        "relationshipStrength": { "type": "string", "enum": ["Strong", "Warm", "Developing", "Neutral", "Unestablished"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "fullName", "decisionRole", "influenceLevel", "ownerId", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ResearchReport": {
+      "title": "Research Report",
+      "description": "Evidence-classified company intelligence report.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["Draft", "In Review", "Approved", "Archived"] },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "title", "ownerId", "status", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Business and digital assessment workspace record with convertible findings.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "audience": { "type": "string", "enum": ["Internal", "Client-Facing"] },
+        "priority": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "title", "ownerId", "audience", "priority", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Opportunity": {
+      "title": "Opportunity",
+      "description": "Tracked sales and engineering opportunity across the 14-stage pipeline.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "serviceCategory": { "type": "string", "enum": ["Web Products & Custom Software", "AI & Intelligent Workflows", "Cloud & Delivery Engineering"] },
+        "estimatedValue": { "type": "number" },
+        "probability": { "type": "number" },
+        "stage": { "type": "string", "maxLength": 60 },
+        "priority": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "title", "serviceCategory", "estimatedValue", "probability", "stage", "priority", "ownerId", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "OutreachActivity": {
+      "title": "Outreach Activity",
+      "description": "Logged communication or engagement attempt.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activityType": { "type": "string", "enum": ["LinkedIn Connection", "LinkedIn Message", "Email", "Phone Call", "Meeting", "Referral", "Follow-up", "Event", "Other"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "activityType", "subject", "ownerId", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DiscoveryMeeting": {
+      "title": "Discovery Meeting",
+      "description": "Structured client discovery session with requirements and follow-up actions.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["Scheduled", "Completed", "Rescheduled", "Cancelled"] },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "title", "ownerId", "status", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Proposal": {
+      "title": "Proposal",
+      "description": "Commercial and technical proposal linked to a company and opportunity with version history.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "opportunityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "proposalType": { "type": "string", "maxLength": 80 },
+        "version": { "type": "number" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Internal Review", "Approved", "Submitted", "Under Review", "Revision Requested", "Negotiation", "Accepted", "Rejected", "Expired", "Withdrawn"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "opportunityId", "title", "version", "amount", "status", "ownerId", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Negotiation": {
+      "title": "Negotiation",
+      "description": "Commercial negotiation log and revision tracker.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "opportunityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "proposalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "revisedPricing": { "type": "number" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "opportunityId", "proposalId", "revisedPricing", "ownerId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Contract": {
+      "title": "Contract",
+      "description": "Executed or pending client contract and commercial commitment.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "opportunityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "proposalId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "value": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Legal Review", "Pending Signature", "Active", "Completed", "Terminated"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "opportunityId", "proposalId", "value", "status", "ownerId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Internal task or follow-up linked to CRM records.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "assignedToId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "priority": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "status": { "type": "string", "enum": ["Not Started", "In Progress", "Waiting", "Completed", "Cancelled"] },
+        "dueDate": { "type": "string", "maxLength": 40 },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "assignedToId", "priority", "status", "dueDate", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Handover": {
+      "title": "Project Handover",
+      "description": "Structured delivery handover dossier created from a won opportunity.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "opportunityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["Draft", "Pending Acceptance", "Accepted", "In Delivery"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "opportunityId", "status", "ownerId", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ClientAccount": {
+      "title": "Client Account",
+      "description": "Active client account development, health, and renewal tracking.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountOwnerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "healthStatus": { "type": "string", "enum": ["Healthy", "Watch", "At Risk"] },
+        "renewalDate": { "type": "string", "maxLength": 40 },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "accountOwnerId", "healthStatus", "renewalDate", "createdBy", "createdAt", "updatedAt"]
+    },
+    "WorkspaceConfig": {
+      "title": "Workspace Config",
+      "description": "Administrator-managed pipeline stages, services, roles, templates, and settings.",
+      "type": "object",
+      "properties": {
+        "configKey": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["configKey", "updatedBy", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Immutable append-only log of material business actions.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "action": { "type": "string", "maxLength": 80 },
+        "entityType": { "type": "string", "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "entityName": { "type": "string", "maxLength": 200 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorName", "action", "entityType", "entityId", "entityName", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/team_members/{memberId}": { "schema": { "$ref": "#/entities/TeamMember" }, "description": "Workspace member directory and RBAC role assignments." },
+    "/users/{userId}/private/info": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Private PII isolated per user." },
+    "/companies/{companyId}": { "schema": { "$ref": "#/entities/Company" }, "description": "Prospect and client organizations." },
+    "/contacts/{contactId}": { "schema": { "$ref": "#/entities/Contact" }, "description": "Contacts and stakeholders." },
+    "/research_reports/{reportId}": { "schema": { "$ref": "#/entities/ResearchReport" }, "description": "Company research reports." },
+    "/assessments/{assessmentId}": { "schema": { "$ref": "#/entities/Assessment" }, "description": "Business and digital assessments." },
+    "/opportunities/{opportunityId}": { "schema": { "$ref": "#/entities/Opportunity" }, "description": "Sales opportunities across the 14-stage pipeline." },
+    "/outreach/{activityId}": { "schema": { "$ref": "#/entities/OutreachActivity" }, "description": "Outreach and engagement activity logs." },
+    "/meetings/{meetingId}": { "schema": { "$ref": "#/entities/DiscoveryMeeting" }, "description": "Discovery meeting dossiers." },
+    "/proposals/{proposalId}": { "schema": { "$ref": "#/entities/Proposal" }, "description": "Versioned proposals." },
+    "/negotiations/{negotiationId}": { "schema": { "$ref": "#/entities/Negotiation" }, "description": "Commercial negotiations." },
+    "/contracts/{contractId}": { "schema": { "$ref": "#/entities/Contract" }, "description": "Contracts and purchase orders." },
+    "/tasks/{taskId}": { "schema": { "$ref": "#/entities/Task" }, "description": "Tasks and follow-ups." },
+    "/handovers/{handoverId}": { "schema": { "$ref": "#/entities/Handover" }, "description": "Project handover records." },
+    "/client_accounts/{accountId}": { "schema": { "$ref": "#/entities/ClientAccount" }, "description": "Active client account development records." },
+    "/config/{configId}": { "schema": { "$ref": "#/entities/WorkspaceConfig" }, "description": "Workspace configuration documents." },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only audit trail." }
+  }
+}

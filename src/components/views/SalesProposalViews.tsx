@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Printer, History } from 'lucide-react';
 import type { ContractStatus, Proposal, ProposalStatus, ProposalType } from '../../types/crm';
 import { useCrm } from '../../store/crm-context';
@@ -44,8 +44,10 @@ const PROPOSAL_STATUSES: ProposalStatus[] = [
 ];
 
 export function ProposalsView({ documentsMode = false }: { documentsMode?: boolean }) {
-  const { state, currentUser, permissions, addProposal, updateProposal } = useCrm();
-  const [selectedId, setSelectedId] = useState(state.proposals[0]?.id || '');
+  const { state, currentUser, permissions, addProposal, updateProposal, showToast } = useCrm();
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
+  const activeProposals = useMemo(() => state.proposals.filter((p) => !p.archived), [state.proposals]);
+  const [selectedId, setSelectedId] = useState(activeProposals[0]?.id || '');
   const [createOpen, setCreateOpen] = useState(false);
   const [reviseOpen, setReviseOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -54,8 +56,8 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
   const [revExec, setRevExec] = useState('');
 
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
-    opportunityId: state.opportunities[0]?.id || '',
+    companyId: '',
+    opportunityId: '',
     title: '',
     proposalType: 'Solution & Implementation Proposal' as ProposalType,
     amount: 120000,
@@ -66,15 +68,44 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
     commercialTerms: 'Fixed-price milestone billing, Net 30.',
   });
 
-  const active = state.proposals.find((p) => p.id === selectedId) || state.proposals[0];
+  useEffect(() => {
+    if (!createOpen) return;
+    setForm((prev) => {
+      const companyId =
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '';
+      const opps = state.opportunities.filter((o) => !o.archived && o.companyId === companyId);
+      const oppValid = opps.some((o) => o.id === prev.opportunityId);
+      return {
+        ...prev,
+        companyId,
+        opportunityId: oppValid ? prev.opportunityId : opps[0]?.id || '',
+      };
+    });
+  }, [createOpen, activeCompanies, state.opportunities]);
+
+  const companyOpps = useMemo(
+    () => state.opportunities.filter((o) => !o.archived && o.companyId === form.companyId),
+    [state.opportunities, form.companyId]
+  );
+
+  const active = activeProposals.find((p) => p.id === selectedId) || activeProposals[0];
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
+    if (!form.companyId) {
+      showToast('Select or create a company before creating a proposal.', 'error');
+      return;
+    }
+    if (!form.title.trim()) {
+      showToast('Proposal title is required.', 'error');
+      return;
+    }
     const created = addProposal({
       companyId: form.companyId,
       opportunityId: form.opportunityId,
-      title: form.title,
+      title: form.title.trim(),
       ownerId: currentUser.id,
       proposalType: form.proposalType,
       version: 1,
@@ -146,9 +177,17 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
         }
       />
 
+      {activeProposals.length === 0 ? (
+        <EmptyState
+          title="No proposals yet"
+          description="Create your first structured commercial proposal with immutable version history."
+          actionLabel="New Proposal"
+          onAction={() => setCreateOpen(true)}
+        />
+      ) : (
       <div className="grid lg:grid-cols-12 gap-5">
         <div className="lg:col-span-4 border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc] self-start no-print">
-          {state.proposals.filter((p) => !p.archived).map((p) => {
+          {activeProposals.map((p) => {
             const comp = state.companies.find((c) => c.id === p.companyId);
             return (
               <button
@@ -172,7 +211,7 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
         </div>
 
         <div className="lg:col-span-8">
-          {active ? (
+          {active && (
             <div className="print-sheet border border-[#dce5dc] rounded-md bg-[#ffffff] p-6 sm:p-8 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#dce5dc] pb-5">
                 <div>
@@ -226,11 +265,10 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
                 ))}
               </div>
             </div>
-          ) : (
-            <EmptyState title="No proposals" description="Create your first structured proposal." />
           )}
         </div>
       </div>
+      )}
 
       {/* Revise Proposal (Preserves Version History) */}
       <Modal open={reviseOpen} onClose={() => setReviseOpen(false)} title="Save New Proposal Version" subtitle="Previous approved or submitted version is preserved immutably.">
@@ -244,7 +282,7 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
           <Field label="Updated Executive Summary">
             <textarea className={textareaCls} value={revExec} onChange={(e) => setRevExec(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setReviseOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton
               onClick={() => {
@@ -293,17 +331,30 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create Proposal">
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Company">
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <Field label="Company" required>
+              <select
+                required
+                className={selectCls}
+                value={form.companyId}
+                onChange={(e) => {
+                  const nextCompId = e.target.value;
+                  const firstOpp = state.opportunities.find((o) => !o.archived && o.companyId === nextCompId)?.id || '';
+                  setForm({ ...form, companyId: nextCompId, opportunityId: firstOpp });
+                }}
+              >
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
             <Field label="Opportunity">
               <select className={selectCls} value={form.opportunityId} onChange={(e) => setForm({ ...form, opportunityId: e.target.value })}>
-                {state.opportunities.filter((o) => !o.archived).map((o) => <option key={o.id} value={o.id}>{o.oppCode} — {o.title}</option>)}
+                <option value="">No linked opportunity</option>
+                {companyOpps.map((o) => <option key={o.id} value={o.id}>{o.oppCode} — {o.title}</option>)}
               </select>
             </Field>
-            <Field label="Proposal Title" required><input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+            <Field label="Proposal Title" required><input required className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Proposal Type">
               <select className={selectCls} value={form.proposalType} onChange={(e) => setForm({ ...form, proposalType: e.target.value as ProposalType })}>
                 {PROPOSAL_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -315,7 +366,7 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
           <Field label="Executive Summary"><textarea className={textareaCls} value={form.executiveSummary} onChange={(e) => setForm({ ...form, executiveSummary: e.target.value })} /></Field>
           <Field label="Scope of Work"><textarea className={textareaCls} value={form.scopeOfWork} onChange={(e) => setForm({ ...form, scopeOfWork: e.target.value })} /></Field>
           <Field label="Deliverables"><input className={inputCls} value={form.deliverables} onChange={(e) => setForm({ ...form, deliverables: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setCreateOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Create Draft Proposal</PrimaryButton>
           </div>
@@ -326,12 +377,13 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
 }
 
 export function NegotiationsView() {
-  const { state, currentUser, addNegotiation } = useCrm();
+  const { state, currentUser, addNegotiation, showToast } = useCrm();
   const [open, setOpen] = useState(false);
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
-    opportunityId: state.opportunities[0]?.id || '',
-    proposalId: state.proposals[0]?.id || '',
+    companyId: '',
+    opportunityId: '',
+    proposalId: '',
     clientFeedback: '',
     scopeChanges: '',
     discountPercent: 0,
@@ -340,8 +392,40 @@ export function NegotiationsView() {
     expectedDecisionDate: '2027-01-20',
   });
 
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => {
+      const companyId =
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '';
+      const opps = state.opportunities.filter((o) => !o.archived && o.companyId === companyId);
+      const props = state.proposals.filter((p) => !p.archived && p.companyId === companyId);
+      return {
+        ...prev,
+        companyId,
+        opportunityId: opps.some((o) => o.id === prev.opportunityId) ? prev.opportunityId : opps[0]?.id || '',
+        proposalId: props.some((p) => p.id === prev.proposalId) ? prev.proposalId : props[0]?.id || '',
+      };
+    });
+  }, [open, activeCompanies, state.opportunities, state.proposals]);
+
+  const companyOpps = useMemo(
+    () => state.opportunities.filter((o) => !o.archived && o.companyId === form.companyId),
+    [state.opportunities, form.companyId]
+  );
+
+  const companyProposals = useMemo(
+    () => state.proposals.filter((p) => !p.archived && p.companyId === form.companyId),
+    [state.proposals, form.companyId]
+  );
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.companyId) {
+      showToast('Select or create a company before logging a negotiation.', 'error');
+      return;
+    }
     addNegotiation({
       ...form,
       requestedChanges: form.scopeChanges,
@@ -351,6 +435,7 @@ export function NegotiationsView() {
       ownerId: currentUser.id,
     });
     setOpen(false);
+    setForm((prev) => ({ ...prev, clientFeedback: '', scopeChanges: '', pendingApprovals: '', discountPercent: 0 }));
   };
 
   return (
@@ -361,6 +446,14 @@ export function NegotiationsView() {
         description="Log client feedback, requested scope changes, pricing revisions, discounts, and pending commercial approvals."
         actions={<PrimaryButton onClick={() => setOpen(true)}><Plus className="w-3.5 h-3.5" /><span>Log Negotiation</span></PrimaryButton>}
       />
+      {state.negotiations.length === 0 ? (
+        <EmptyState
+          title="No negotiations logged"
+          description="Record commercial feedback, discount requests, and pricing revisions during active proposal reviews."
+          actionLabel="Log Negotiation"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
       <div className="space-y-4">
         {state.negotiations.map((n) => {
           const comp = state.companies.find((c) => c.id === n.companyId);
@@ -385,13 +478,39 @@ export function NegotiationsView() {
           );
         })}
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Log Negotiation Entry">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Company">
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <Field label="Company" required>
+              <select
+                required
+                className={selectCls}
+                value={form.companyId}
+                onChange={(e) => {
+                  const nextCompId = e.target.value;
+                  const firstOpp = state.opportunities.find((o) => !o.archived && o.companyId === nextCompId)?.id || '';
+                  const firstProp = state.proposals.find((p) => !p.archived && p.companyId === nextCompId)?.id || '';
+                  setForm({ ...form, companyId: nextCompId, opportunityId: firstOpp, proposalId: firstProp });
+                }}
+              >
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Opportunity">
+              <select className={selectCls} value={form.opportunityId} onChange={(e) => setForm({ ...form, opportunityId: e.target.value })}>
+                <option value="">No linked opportunity</option>
+                {companyOpps.map((o) => <option key={o.id} value={o.id}>{o.oppCode} — {o.title}</option>)}
+              </select>
+            </Field>
+            <Field label="Proposal">
+              <select className={selectCls} value={form.proposalId} onChange={(e) => setForm({ ...form, proposalId: e.target.value })}>
+                <option value="">No linked proposal</option>
+                {companyProposals.map((p) => <option key={p.id} value={p.id}>{p.proposalCode} — {p.title}</option>)}
               </select>
             </Field>
             <Field label="Revised Pricing (USD)"><input type="number" className={inputCls} value={form.revisedPricing} onChange={(e) => setForm({ ...form, revisedPricing: Number(e.target.value) })} /></Field>
@@ -401,7 +520,7 @@ export function NegotiationsView() {
           <Field label="Client Feedback"><textarea className={textareaCls} value={form.clientFeedback} onChange={(e) => setForm({ ...form, clientFeedback: e.target.value })} /></Field>
           <Field label="Scope Changes"><input className={inputCls} value={form.scopeChanges} onChange={(e) => setForm({ ...form, scopeChanges: e.target.value })} /></Field>
           <Field label="Pending Approvals"><input className={inputCls} value={form.pendingApprovals} onChange={(e) => setForm({ ...form, pendingApprovals: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save</PrimaryButton>
           </div>
@@ -412,12 +531,13 @@ export function NegotiationsView() {
 }
 
 export function ContractsView() {
-  const { state, currentUser, permissions, addContract, updateContract } = useCrm();
+  const { state, currentUser, permissions, addContract, updateContract, showToast } = useCrm();
   const [open, setOpen] = useState(false);
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
-    opportunityId: state.opportunities[0]?.id || '',
-    proposalId: state.proposals[0]?.id || '',
+    companyId: '',
+    opportunityId: '',
+    proposalId: '',
     value: 150000,
     startDate: '2027-01-15',
     endDate: '2027-12-31',
@@ -426,8 +546,35 @@ export function ContractsView() {
     signedDocName: '',
   });
 
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => {
+      const companyId =
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '';
+      const opps = state.opportunities.filter((o) => !o.archived && o.companyId === companyId);
+      const props = state.proposals.filter((p) => !p.archived && p.companyId === companyId);
+      return {
+        ...prev,
+        companyId,
+        opportunityId: opps.some((o) => o.id === prev.opportunityId) ? prev.opportunityId : opps[0]?.id || '',
+        proposalId: props.some((p) => p.id === prev.proposalId) ? prev.proposalId : props[0]?.id || '',
+      };
+    });
+  }, [open, activeCompanies, state.opportunities, state.proposals]);
+
+  const companyOpps = useMemo(
+    () => state.opportunities.filter((o) => !o.archived && o.companyId === form.companyId),
+    [state.opportunities, form.companyId]
+  );
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.companyId) {
+      showToast('Select or create a company before adding a contract.', 'error');
+      return;
+    }
     addContract({
       ...form,
       currency: 'USD',
@@ -436,6 +583,7 @@ export function ContractsView() {
       ownerId: currentUser.id,
     });
     setOpen(false);
+    setForm((prev) => ({ ...prev, purchaseOrder: '', signedDocName: '' }));
   };
 
   return (
@@ -452,6 +600,14 @@ export function ContractsView() {
         }
       />
 
+      {state.contracts.length === 0 ? (
+        <EmptyState
+          title="No contracts recorded"
+          description="Executed statements of work and purchase orders will appear here."
+          actionLabel={permissions.manageContracts ? 'Add Contract' : undefined}
+          onAction={permissions.manageContracts ? () => setOpen(true) : undefined}
+        />
+      ) : (
       <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -498,23 +654,43 @@ export function ContractsView() {
           </table>
         </div>
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Contract Record">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Company">
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <Field label="Company" required>
+              <select
+                required
+                className={selectCls}
+                value={form.companyId}
+                onChange={(e) => {
+                  const nextCompId = e.target.value;
+                  const firstOpp = state.opportunities.find((o) => !o.archived && o.companyId === nextCompId)?.id || '';
+                  const firstProp = state.proposals.find((p) => !p.archived && p.companyId === nextCompId)?.id || '';
+                  setForm({ ...form, companyId: nextCompId, opportunityId: firstOpp, proposalId: firstProp });
+                }}
+              >
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Opportunity">
+              <select className={selectCls} value={form.opportunityId} onChange={(e) => setForm({ ...form, opportunityId: e.target.value })}>
+                <option value="">No linked opportunity</option>
+                {companyOpps.map((o) => <option key={o.id} value={o.id}>{o.oppCode} — {o.title}</option>)}
               </select>
             </Field>
             <Field label="Contract Value (USD)"><input type="number" className={inputCls} value={form.value} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} /></Field>
+            <Field label="Purchase Order #"><input className={inputCls} value={form.purchaseOrder} onChange={(e) => setForm({ ...form, purchaseOrder: e.target.value })} /></Field>
             <Field label="Start Date"><input type="date" className={inputCls} value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} /></Field>
             <Field label="End Date"><input type="date" className={inputCls} value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} /></Field>
-            <Field label="Purchase Order #"><input className={inputCls} value={form.purchaseOrder} onChange={(e) => setForm({ ...form, purchaseOrder: e.target.value })} /></Field>
-            <Field label="Signed Document Filename"><input className={inputCls} value={form.signedDocName} onChange={(e) => setForm({ ...form, signedDocName: e.target.value })} /></Field>
           </div>
+          <Field label="Signed Document Filename"><input className={inputCls} value={form.signedDocName} onChange={(e) => setForm({ ...form, signedDocName: e.target.value })} /></Field>
           <Field label="Payment Terms"><input className={inputCls} value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Contract</PrimaryButton>
           </div>

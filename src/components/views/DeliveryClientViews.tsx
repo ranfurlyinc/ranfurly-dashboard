@@ -108,7 +108,8 @@ export function ActiveClientsView({
                           priority: 'Medium',
                           complexity: 'Medium',
                           ownerId: currentUser.id,
-                          technicalOwnerId: 'tm-tl',
+                          technicalOwnerId:
+                            state.teamMembers.find((m) => m.role === 'Technical Lead' && m.active)?.id || currentUser.id,
                           expectedCloseDate: '2027-06-30',
                           source: 'Existing Client Expansion',
                           stage: 'Qualified',

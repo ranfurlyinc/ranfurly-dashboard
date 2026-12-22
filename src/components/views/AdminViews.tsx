@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -13,7 +13,7 @@ import {
   UserPlus,
   UserX,
 } from 'lucide-react';
-import type { InvitationRecord, PermissionSet, UserRole } from '../../types/crm';
+import type { DocumentTemplate, InvitationRecord, PermissionSet, UserRole } from '../../types/crm';
 import { useCrm } from '../../store/crm-context';
 import { buildCsv, formatShortDate } from '../../lib/crm-logic';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../../lib/security-auth';
 import {
   ConfirmDialog,
+  EmptyState,
   Field,
   Modal,
   PageHeader,
@@ -618,7 +619,7 @@ export function AdminTeamView() {
               />
             </Field>
           </div>
-          <div className="flex justify-end gap-2.5 pt-2">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setInviteOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit" disabled={submitting}>
               <Mail className="w-3.5 h-3.5" />
@@ -685,7 +686,7 @@ export function AdminTeamView() {
                 </PrimaryButton>
               </div>
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-end pt-4 border-t border-[#dfe6e1]">
               <SecondaryButton onClick={() => setIssuedLink(null)}>Done</SecondaryButton>
             </div>
           </div>
@@ -801,22 +802,24 @@ export function AdminServicesView() {
             <ul className="mt-4 space-y-1.5 text-xs text-[#344b39] border-t border-[#dfe6e1] pt-4 flex-1">
               {srv.offerings.map((o) => <li key={o}>• {o}</li>)}
             </ul>
-            <div className="mt-4 pt-3 border-t border-[#dfe6e1] flex gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const value = (newItems[srv.id] || '').trim();
+                if (!value) return;
+                addServiceOffering(srv.id, value);
+                setNewItems({ ...newItems, [srv.id]: '' });
+              }}
+              className="mt-4 pt-3 border-t border-[#dfe6e1] flex gap-2"
+            >
               <input
                 className={inputCls}
                 placeholder="Add offering..."
                 value={newItems[srv.id] || ''}
                 onChange={(e) => setNewItems({ ...newItems, [srv.id]: e.target.value })}
               />
-              <SecondaryButton
-                onClick={() => {
-                  addServiceOffering(srv.id, newItems[srv.id] || '');
-                  setNewItems({ ...newItems, [srv.id]: '' });
-                }}
-              >
-                Add
-              </SecondaryButton>
-            </div>
+              <SecondaryButton type="submit">Add</SecondaryButton>
+            </form>
           </div>
         ))}
       </div>
@@ -874,10 +877,25 @@ export function AdminPipelineView() {
   );
 }
 
+const TEMPLATE_CATEGORIES: DocumentTemplate['category'][] = [
+  'LinkedIn Connection',
+  'Initial Email',
+  'Follow-up',
+  'Meeting Request',
+  'Post-Meeting',
+  'Proposal Executive Summary',
+  'Discovery Questionnaire',
+];
+
 export function AdminTemplatesView() {
-  const { state, addTemplate } = useCrm();
+  const { state, addTemplate, showToast } = useCrm();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', category: 'Initial Email' as const, subject: '', body: '' });
+  const [form, setForm] = useState<{
+    name: string;
+    category: DocumentTemplate['category'];
+    subject: string;
+    body: string;
+  }>({ name: '', category: 'Initial Email', subject: '', body: '' });
 
   return (
     <div>
@@ -887,33 +905,60 @@ export function AdminTemplatesView() {
         description="Standardized templates for LinkedIn requests, initial emails, follow-ups, discovery agendas, and proposal summaries."
         actions={<PrimaryButton onClick={() => setOpen(true)}><Plus className="w-3.5 h-3.5" /><span>New Template</span></PrimaryButton>}
       />
-      <div className="grid md:grid-cols-2 gap-4">
-        {state.templates.map((t) => (
-          <div key={t.id} className="border border-[#dce5dc] rounded-[9px] bg-white p-5 text-xs space-y-2">
-            <div className="flex justify-between">
-              <h3 className="font-display text-sm font-bold text-[#15231f]">{t.name}</h3>
-              <span className="text-[#68766e] font-mono">{t.category}</span>
+      {state.templates.length === 0 ? (
+        <EmptyState
+          title="No templates yet"
+          description="Create standardized outreach or proposal templates for your team to reuse."
+          actionLabel="New Template"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
+        <div className="grid md:grid-cols-2 gap-4">
+          {state.templates.map((t) => (
+            <div key={t.id} className="border border-[#dce5dc] rounded-[9px] bg-white p-5 text-xs space-y-2">
+              <div className="flex justify-between gap-2">
+                <h3 className="font-display text-sm font-bold text-[#15231f]">{t.name}</h3>
+                <span className="text-[#68766e] font-mono shrink-0">{t.category}</span>
+              </div>
+              <p className="text-[#53615a]">Subject: {t.subject}</p>
+              <p className="text-[#344b39] whitespace-pre-line leading-relaxed pt-2 border-t border-[#dfe6e1]">{t.body}</p>
             </div>
-            <p className="text-[#53615a]">Subject: {t.subject}</p>
-            <p className="text-[#344b39] whitespace-pre-line leading-relaxed pt-2 border-t border-[#dfe6e1]">{t.body}</p>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
       <Modal open={open} onClose={() => setOpen(false)} title="Create Template">
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!form.name.trim()) return;
-            addTemplate(form);
+            if (!form.name.trim()) {
+              showToast('Template name is required.', 'error');
+              return;
+            }
+            addTemplate({ ...form, name: form.name.trim() });
             setOpen(false);
             setForm({ ...form, name: '', subject: '', body: '' });
           }}
           className="space-y-4"
         >
-          <Field label="Template Name" required><input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Template Name" required>
+              <input required className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </Field>
+            <Field label="Category" required>
+              <select
+                className={selectCls}
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value as DocumentTemplate['category'] })}
+              >
+                {TEMPLATE_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
           <Field label="Subject"><input className={inputCls} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></Field>
           <Field label="Body"><textarea className={`${textareaCls} min-h-[140px]`} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Template</PrimaryButton>
           </div>
@@ -926,6 +971,10 @@ export function AdminTemplatesView() {
 export function AdminSettingsView() {
   const { state, updateSettings } = useCrm();
   const [draft, setDraft] = useState(state.settings);
+
+  useEffect(() => {
+    setDraft(state.settings);
+  }, [state.settings]);
 
   return (
     <div>

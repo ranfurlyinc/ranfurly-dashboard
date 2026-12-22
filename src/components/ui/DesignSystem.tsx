@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -446,44 +447,56 @@ export function SideDrawer({
   footer?: React.ReactNode;
   widthClass?: string;
 }) {
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
 
-  return (
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0b251c]/35 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[70] flex justify-end bg-[#0b251c]/40 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
     >
-      <div className={`w-full ${widthClass} h-full bg-white border-l border-[#dce5dc] shadow-[0_18px_44px_#1a2d251c] flex flex-col rf-enter`}>
+      <div className={`w-full ${widthClass} h-[100dvh] bg-white border-l border-[#dce5dc] shadow-[0_22px_54px_rgba(11,37,28,0.22)] flex flex-col rf-enter`}>
         <div className="px-5 py-4 border-b border-[#dfe6e1] bg-[#fbfcfb] flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <h2 className="font-display text-[15px] font-bold text-[#15231f] tracking-[-0.02em]">{title}</h2>
-            {subtitle && <p className="text-xs text-[#53615a] mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-[#53615a] mt-0.5 leading-relaxed">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="p-1.5 rounded-[7px] text-[#53615a] hover:text-[#15231f] hover:bg-[#eef3ed] cursor-pointer"
+            className="p-1.5 -mr-1 rounded-[7px] text-[#53615a] hover:text-[#15231f] hover:bg-[#eef3ed] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5">{children}</div>
         {footer && (
           <div className="px-5 py-3.5 border-t border-[#dfe6e1] bg-[#fbfcfb] flex items-center justify-end gap-2 shrink-0">
             {footer}
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

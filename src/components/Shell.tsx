@@ -857,7 +857,7 @@ export function Shell({
       {/* Command Palette (⌘K) */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] bg-[#0b251c]/35 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-[80] flex items-start justify-center pt-[12vh] bg-[#0b251c]/35 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Global Command Search"
@@ -988,7 +988,7 @@ export function Shell({
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-2.5 rounded-[7px] border text-xs font-semibold shadow-[0_10px_24px_#1d372712] rf-enter ${
+          className={`fixed bottom-5 right-5 z-[90] flex items-center gap-3 px-4 py-2.5 rounded-[7px] border text-xs font-semibold shadow-[0_10px_24px_#1d372712] rf-enter ${
             toast.tone === 'error'
               ? 'bg-[#fbf1f0] border-[#e6c2be] text-[#9a3c35]'
               : toast.tone === 'info'

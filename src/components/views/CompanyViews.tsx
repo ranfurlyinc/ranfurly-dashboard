@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -56,7 +56,7 @@ export function CompaniesListView({
   prospectsOnly?: boolean;
   onOpenCompany: (companyId: string) => void;
 }) {
-  const { state, currentUser, addCompany, archiveCompany, importCompanies } = useCrm();
+  const { state, currentUser, addCompany, archiveCompany, importCompanies, showToast } = useCrm();
   const [search, setSearch] = useState('');
   const [industryFilter, setIndustryFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -87,6 +87,18 @@ export function CompaniesListView({
     notes: '',
   });
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (!createOpen) return;
+    setFormError('');
+    setForm((prev) => ({
+      ...prev,
+      accountOwnerId:
+        prev.accountOwnerId && state.teamMembers.some((m) => m.id === prev.accountOwnerId)
+          ? prev.accountOwnerId
+          : currentUser.id,
+    }));
+  }, [createOpen, currentUser.id, state.teamMembers]);
 
   const duplicates = useMemo(
     () => (form.name.trim() || form.website.trim() ? findDuplicateCompanies(state.companies, form.name, form.website) : []),
@@ -134,10 +146,17 @@ export function CompaniesListView({
       setFormError('Company name is required.');
       return;
     }
+    if (!form.industry.trim() || !form.country.trim()) {
+      setFormError('Industry and headquarters country are required.');
+      return;
+    }
     setFormError('');
     const created = addCompany({
       ...form,
-      operatingRegions: [form.country],
+      name: form.name.trim(),
+      industry: form.industry.trim(),
+      country: form.country.trim(),
+      operatingRegions: [form.country.trim()],
       isClient: form.relationshipStatus === 'Active Client',
     });
     setCreateOpen(false);
@@ -157,23 +176,33 @@ export function CompaniesListView({
 
   const handleImportCsv = () => {
     const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    if (lines.length < 2) return;
+    if (lines.length < 2) {
+      showToast('Paste a CSV header row followed by at least one company row.', 'error');
+      return;
+    }
     const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
-    const parsed = lines.slice(1).map((line) => {
-      const vals = parseCsvLine(line);
-      const get = (key: string) => {
-        const idx = headers.findIndex((h) => h.includes(key));
-        return idx >= 0 ? vals[idx] : '';
-      };
-      return {
-        name: get('name') || vals[0],
-        website: get('website') || vals[1] || '',
-        industry: get('industry') || 'Technology',
-        country: get('country') || 'United States',
-        city: get('city') || '',
-        employeeCount: Number(get('employee')) || 150,
-      };
-    });
+    const parsed = lines
+      .slice(1)
+      .map((line) => {
+        const vals = parseCsvLine(line);
+        const get = (key: string) => {
+          const idx = headers.findIndex((h) => h.includes(key));
+          return idx >= 0 ? vals[idx] : '';
+        };
+        return {
+          name: (get('name') || vals[0] || '').trim(),
+          website: get('website') || vals[1] || '',
+          industry: get('industry') || 'Technology',
+          country: get('country') || 'United States',
+          city: get('city') || '',
+          employeeCount: Number(get('employee')) || 150,
+        };
+      })
+      .filter((row) => row.name.length > 0);
+    if (parsed.length === 0) {
+      showToast('No valid company rows found in the CSV input.', 'error');
+      return;
+    }
     importCompanies(parsed);
     setCsvText('');
     setImportOpen(false);
@@ -367,19 +396,19 @@ export function CompaniesListView({
 
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Company Name" required>
-              <input className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Vantage Maritime Group" />
+              <input required className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Vantage Maritime Group" />
             </Field>
             <Field label="Official Website">
               <input className={inputCls} value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://example.com" />
             </Field>
             <Field label="Industry" required>
-              <input className={inputCls} value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
+              <input required className={inputCls} value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} />
             </Field>
             <Field label="Sub-Industry">
               <input className={inputCls} value={form.subIndustry} onChange={(e) => setForm({ ...form, subIndustry: e.target.value })} />
             </Field>
             <Field label="Headquarters Country" required>
-              <input className={inputCls} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} />
+              <input required className={inputCls} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} />
             </Field>
             <Field label="City">
               <input className={inputCls} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
@@ -426,7 +455,7 @@ export function CompaniesListView({
             <textarea className={textareaCls} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </Field>
 
-          <div className="flex justify-end gap-2.5 pt-2">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setCreateOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Create Company</PrimaryButton>
           </div>
@@ -447,7 +476,7 @@ export function CompaniesListView({
             onChange={(e) => setCsvText(e.target.value)}
             placeholder={`name,website,industry,country,city,employees\nBeacon Freight,https://beaconfreight.com,Logistics,United States,Dallas,420`}
           />
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setImportOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton onClick={handleImportCsv}>Import Rows</PrimaryButton>
           </div>

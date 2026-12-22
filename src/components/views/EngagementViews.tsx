@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Copy, Plus, Calendar } from 'lucide-react';
 import type { OutreachType } from '../../types/crm';
 import { useCrm } from '../../store/crm-context';
 import { formatShortDate } from '../../lib/crm-logic';
 import {
+  EmptyState,
   Field,
   Modal,
   PageHeader,
@@ -30,6 +31,7 @@ const OUTREACH_TYPES: OutreachType[] = [
 
 export function EngagementPlansView() {
   const { state } = useCrm();
+  const prospects = state.companies.filter((c) => !c.archived && !c.isClient);
   return (
     <div>
       <PageHeader
@@ -37,10 +39,14 @@ export function EngagementPlansView() {
         title="Engagement Plans"
         description="Coordinate account-level outreach strategy across mapped buying committees, research evidence, and discovery goals."
       />
+      {prospects.length === 0 ? (
+        <EmptyState
+          title="No prospect accounts yet"
+          description="Add a prospect organization under Companies & Accounts to build its account engagement plan."
+        />
+      ) : (
       <div className="grid md:grid-cols-2 gap-4">
-        {state.companies
-          .filter((c) => !c.archived && !c.isClient)
-          .map((comp) => {
+        {prospects.map((comp) => {
             const contacts = state.contacts.filter((cnt) => !cnt.archived && cnt.companyId === comp.id);
             const activities = state.outreach.filter((a) => !a.archived && a.companyId === comp.id);
             const opps = state.opportunities.filter((o) => !o.archived && o.companyId === comp.id);
@@ -63,8 +69,9 @@ export function EngagementPlansView() {
                 </p>
               </div>
             );
-          })}
+        })}
       </div>
+      )}
     </div>
   );
 }
@@ -75,10 +82,12 @@ export function OutreachView() {
   const [open, setOpen] = useState(false);
   const [tplOpen, setTplOpen] = useState(false);
 
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
+
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
-    contactId: state.contacts[0]?.id || '',
-    opportunityId: state.opportunities[0]?.id || '',
+    companyId: '',
+    contactId: '',
+    opportunityId: '',
     activityType: 'Email' as OutreachType,
     subject: '',
     message: '',
@@ -88,18 +97,56 @@ export function OutreachView() {
     sequenceStep: 1,
   });
 
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => {
+      const companyId =
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '';
+      const validContact = state.contacts.some((c) => !c.archived && c.id === prev.contactId && c.companyId === companyId);
+      const validOpp = state.opportunities.some((o) => !o.archived && o.id === prev.opportunityId && o.companyId === companyId);
+      return {
+        ...prev,
+        companyId,
+        contactId: validContact ? prev.contactId : '',
+        opportunityId: validOpp ? prev.opportunityId : '',
+      };
+    });
+  }, [open, activeCompanies, state.contacts, state.opportunities]);
+
+  const companyContacts = useMemo(
+    () => state.contacts.filter((c) => !c.archived && c.companyId === form.companyId),
+    [state.contacts, form.companyId]
+  );
+
+  const companyOpps = useMemo(
+    () => state.opportunities.filter((o) => !o.archived && o.companyId === form.companyId),
+    [state.opportunities, form.companyId]
+  );
+
   const rows = state.outreach.filter((a) => !a.archived && (typeFilter === 'All' || a.activityType === typeFilter));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.subject.trim()) return;
+    if (!form.companyId) {
+      showToast('Select or create a company before logging outreach.', 'error');
+      return;
+    }
+    if (!form.subject.trim()) {
+      showToast('Outreach subject is required.', 'error');
+      return;
+    }
     addOutreach({
       ...form,
+      subject: form.subject.trim(),
+      contactId: form.contactId || undefined,
+      opportunityId: form.opportunityId || undefined,
       date: new Date().toISOString(),
       ownerId: currentUser.id,
     });
     setOpen(false);
-    setForm({ ...form, subject: '', message: '', nextAction: '' });
+    setForm((prev) => ({ ...prev, subject: '', message: '', nextAction: '' }));
   };
 
   return (
@@ -136,33 +183,62 @@ export function OutreachView() {
         ))}
       </div>
 
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc]">
-        {rows.map((a) => {
-          const comp = state.companies.find((c) => c.id === a.companyId);
-          const cnt = state.contacts.find((c) => c.id === a.contactId);
-          const owner = state.teamMembers.find((m) => m.id === a.ownerId);
-          return (
-            <div key={a.id} className="p-4 flex flex-col md:flex-row md:items-start md:justify-between gap-3 text-xs">
-              <div className="space-y-1">
-                <p className="font-semibold text-[#15231f]">
-                  {a.activityType} · Step {a.sequenceStep} — {a.subject}
-                </p>
-                <p className="text-[#53615a]">{comp?.name}{cnt ? ` · ${cnt.fullName}` : ''} · Logged by {owner?.fullName}</p>
-                <p className="text-[#344b39]">{a.message}</p>
-                <p className="text-[11px] text-[#174c3b]">Outcome: {a.outcome}{a.nextAction ? ` · Next: ${a.nextAction} (${a.nextActionDate})` : ''}</p>
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No outreach activities logged"
+          description="Log LinkedIn touches, emails, calls, or referrals to maintain account engagement history."
+          actionLabel="Log Activity"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
+        <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc]">
+          {rows.map((a) => {
+            const comp = state.companies.find((c) => c.id === a.companyId);
+            const cnt = state.contacts.find((c) => c.id === a.contactId);
+            const owner = state.teamMembers.find((m) => m.id === a.ownerId);
+            return (
+              <div key={a.id} className="p-4 flex flex-col md:flex-row md:items-start md:justify-between gap-3 text-xs">
+                <div className="space-y-1">
+                  <p className="font-semibold text-[#15231f]">
+                    {a.activityType} · Step {a.sequenceStep} — {a.subject}
+                  </p>
+                  <p className="text-[#53615a]">{comp?.name}{cnt ? ` · ${cnt.fullName}` : ''} · Logged by {owner?.fullName}</p>
+                  <p className="text-[#344b39]">{a.message}</p>
+                  <p className="text-[11px] text-[#174c3b]">Outcome: {a.outcome}{a.nextAction ? ` · Next: ${a.nextAction} (${a.nextActionDate})` : ''}</p>
+                </div>
+                <span className="font-mono text-[#68766e] shrink-0">{formatShortDate(a.date)}</span>
               </div>
-              <span className="font-mono text-[#68766e] shrink-0">{formatShortDate(a.date)}</span>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Log Outreach Activity">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Company" required>
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <select
+                required
+                className={selectCls}
+                value={form.companyId}
+                onChange={(e) => setForm({ ...form, companyId: e.target.value, contactId: '', opportunityId: '' })}
+              >
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Contact (Optional)">
+              <select className={selectCls} value={form.contactId} onChange={(e) => setForm({ ...form, contactId: e.target.value })}>
+                <option value="">No specific contact</option>
+                {companyContacts.map((c) => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+              </select>
+            </Field>
+            <Field label="Opportunity (Optional)">
+              <select className={selectCls} value={form.opportunityId} onChange={(e) => setForm({ ...form, opportunityId: e.target.value })}>
+                <option value="">No linked opportunity</option>
+                {companyOpps.map((o) => <option key={o.id} value={o.id}>{o.oppCode} — {o.title}</option>)}
               </select>
             </Field>
             <Field label="Activity Type">
@@ -170,7 +246,7 @@ export function OutreachView() {
                 {OUTREACH_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </Field>
-            <Field label="Subject" required><input className={inputCls} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></Field>
+            <Field label="Subject" required><input required className={inputCls} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></Field>
             <Field label="Sequence Step"><input type="number" min={1} className={inputCls} value={form.sequenceStep} onChange={(e) => setForm({ ...form, sequenceStep: Number(e.target.value) })} /></Field>
           </div>
           <Field label="Message / Summary Notes"><textarea className={textareaCls} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} /></Field>
@@ -179,7 +255,7 @@ export function OutreachView() {
             <Field label="Next Action Date"><input type="date" className={inputCls} value={form.nextActionDate} onChange={(e) => setForm({ ...form, nextActionDate: e.target.value })} /></Field>
           </div>
           <Field label="Next Action"><input className={inputCls} value={form.nextAction} onChange={(e) => setForm({ ...form, nextAction: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Log Activity</PrimaryButton>
           </div>
@@ -187,38 +263,44 @@ export function OutreachView() {
       </Modal>
 
       <Modal open={tplOpen} onClose={() => setTplOpen(false)} title="Reusable Outreach Templates">
-        <div className="space-y-4">
-          {state.templates.map((t) => (
-            <div key={t.id} className="border border-[#dce5dc] rounded-md p-4 bg-[#f5f7f5]">
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <p className="text-xs font-semibold text-[#15231f]">{t.name}</p>
-                  <p className="text-[11px] text-[#68766e]">{t.category}</p>
+        {state.templates.length === 0 ? (
+          <EmptyState title="No templates configured" description="Create reusable email and LinkedIn templates under Administration → Templates." />
+        ) : (
+          <div className="space-y-4">
+            {state.templates.map((t) => (
+              <div key={t.id} className="border border-[#dce5dc] rounded-md p-4 bg-[#f5f7f5]">
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#15231f]">{t.name}</p>
+                    <p className="text-[11px] text-[#68766e]">{t.category}</p>
+                  </div>
+                  <SecondaryButton
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(t.body);
+                      showToast(`Copied "${t.name}" to clipboard`);
+                    }}
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy</span>
+                  </SecondaryButton>
                 </div>
-                <SecondaryButton
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(t.body);
-                    showToast(`Copied "${t.name}" to clipboard`);
-                  }}
-                >
-                  <Copy className="w-3 h-3" />
-                  <span>Copy</span>
-                </SecondaryButton>
+                <p className="text-xs text-[#344b39] whitespace-pre-line leading-relaxed">{t.body}</p>
               </div>
-              <p className="text-xs text-[#344b39] whitespace-pre-line leading-relaxed">{t.body}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Modal>
     </div>
   );
 }
 
 export function DiscoveryMeetingsView() {
-  const { state, currentUser, addMeeting, addTask } = useCrm();
+  const { state, currentUser, addMeeting, addTask, showToast } = useCrm();
   const [open, setOpen] = useState(false);
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
+  const activeMeetings = state.meetings.filter((m) => !m.archived);
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
+    companyId: '',
     title: '',
     scheduledAt: '2026-12-30T14:00',
     format: 'Video Call' as 'Video Call' | 'On-Site' | 'Phone' | 'Workshop',
@@ -230,11 +312,30 @@ export function DiscoveryMeetingsView() {
     followUpActions: '',
   });
 
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => ({
+      ...prev,
+      companyId:
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '',
+    }));
+  }, [open, activeCompanies]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
+    if (!form.companyId) {
+      showToast('Select or create a company before scheduling a meeting.', 'error');
+      return;
+    }
+    if (!form.title.trim()) {
+      showToast('Meeting title is required.', 'error');
+      return;
+    }
     addMeeting({
       ...form,
+      title: form.title.trim(),
       participants: [currentUser.fullName],
       ownerId: currentUser.id,
       status: 'Scheduled',
@@ -246,7 +347,7 @@ export function DiscoveryMeetingsView() {
       questionnaire: { 'Existing Stack': form.existingSystems || 'TBD', 'Budget Range': form.budget || 'TBD' },
     });
     setOpen(false);
-    setForm({ ...form, title: '', agenda: '', requirements: '', existingSystems: '', budget: '', timeline: '', followUpActions: '' });
+    setForm((prev) => ({ ...prev, title: '', agenda: '', requirements: '', existingSystems: '', budget: '', timeline: '', followUpActions: '' }));
   };
 
   return (
@@ -263,8 +364,16 @@ export function DiscoveryMeetingsView() {
         }
       />
 
+      {activeMeetings.length === 0 ? (
+        <EmptyState
+          title="No discovery meetings scheduled"
+          description="Schedule a discovery call or workshop to document requirements, systems, and follow-up actions."
+          actionLabel="Schedule Meeting"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
       <div className="space-y-4">
-        {state.meetings.filter((m) => !m.archived).map((m) => {
+        {activeMeetings.map((m) => {
           const comp = state.companies.find((c) => c.id === m.companyId);
           return (
             <div key={m.id} className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-5 space-y-3 text-xs">
@@ -306,16 +415,20 @@ export function DiscoveryMeetingsView() {
           );
         })}
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Schedule Discovery Meeting">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Company" required>
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <select required className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
-            <Field label="Meeting Title" required><input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+            <Field label="Meeting Title" required><input required className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Date & Time"><input type="datetime-local" className={inputCls} value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} /></Field>
             <Field label="Format">
               <select className={selectCls} value={form.format} onChange={(e) => setForm({ ...form, format: e.target.value as 'Video Call' | 'On-Site' | 'Phone' | 'Workshop' })}>
@@ -331,7 +444,7 @@ export function DiscoveryMeetingsView() {
           <Field label="Agenda"><textarea className={textareaCls} value={form.agenda} onChange={(e) => setForm({ ...form, agenda: e.target.value })} /></Field>
           <Field label="Business Requirements"><textarea className={textareaCls} value={form.requirements} onChange={(e) => setForm({ ...form, requirements: e.target.value })} /></Field>
           <Field label="Existing Systems"><input className={inputCls} value={form.existingSystems} onChange={(e) => setForm({ ...form, existingSystems: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Meeting</PrimaryButton>
           </div>

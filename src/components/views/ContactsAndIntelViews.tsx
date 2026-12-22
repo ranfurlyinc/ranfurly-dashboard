@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Download, Plus, Search, Archive } from 'lucide-react';
 import type {
   AssessmentFinding,
@@ -39,13 +39,15 @@ const STAKEHOLDER_ROLES: StakeholderRole[] = [
 ];
 
 export function ContactsView({ onOpenCompany }: { onOpenCompany: (id: string) => void }) {
-  const { state, currentUser, addContact, archiveContact } = useCrm();
+  const { state, currentUser, addContact, archiveContact, showToast } = useCrm();
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
   const [open, setOpen] = useState(false);
 
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
+
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
+    companyId: '',
     fullName: '',
     jobTitle: '',
     department: '',
@@ -61,6 +63,17 @@ export function ContactsView({ onOpenCompany }: { onOpenCompany: (id: string) =>
     notes: '',
   });
 
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => ({
+      ...prev,
+      companyId:
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '',
+    }));
+  }, [open, activeCompanies]);
+
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return state.contacts
@@ -71,14 +84,22 @@ export function ContactsView({ onOpenCompany }: { onOpenCompany: (id: string) =>
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.fullName.trim() || !form.companyId) return;
+    if (!form.companyId) {
+      showToast('Select or create a company before adding a contact.', 'error');
+      return;
+    }
+    if (!form.fullName.trim()) {
+      showToast('Contact full name is required.', 'error');
+      return;
+    }
     addContact({
       ...form,
+      fullName: form.fullName.trim(),
       lastInteractionAt: new Date().toISOString(),
       ownerId: currentUser.id,
     });
     setOpen(false);
-    setForm({ ...form, fullName: '', jobTitle: '', department: '', email: '', phone: '', notes: '' });
+    setForm((prev) => ({ ...prev, fullName: '', jobTitle: '', department: '', email: '', phone: '', notes: '' }));
   };
 
   return (
@@ -128,61 +149,73 @@ export function ContactsView({ onOpenCompany }: { onOpenCompany: (id: string) =>
         </select>
       </div>
 
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
-              <tr>
-                <th className="text-left font-medium px-4 py-2.5">Contact</th>
-                <th className="text-left font-medium px-4 py-2.5">Company</th>
-                <th className="text-left font-medium px-4 py-2.5">Decision Role</th>
-                <th className="text-left font-medium px-4 py-2.5">Influence</th>
-                <th className="text-left font-medium px-4 py-2.5">Relationship</th>
-                <th className="text-left font-medium px-4 py-2.5">Last Touch</th>
-                <th className="text-right font-medium px-4 py-2.5">Archive</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#dce5dc]">
-              {rows.map((c) => {
-                const comp = state.companies.find((x) => x.id === c.companyId);
-                return (
-                  <tr key={c.id} className="hover:bg-[#eef3ed]">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-[#15231f]">{c.fullName}</p>
-                      <p className="text-[11px] text-[#68766e]">{c.jobTitle} · {c.email}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <button type="button" onClick={() => onOpenCompany(c.companyId)} className="text-[#53615a] hover:text-[#174c3b] cursor-pointer">
-                        {comp?.name || '—'}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-[#15231f]">{c.decisionRole}</td>
-                    <td className="px-4 py-3"><StatusText label={c.influenceLevel} tone={c.influenceLevel === 'High' ? 'positive' : 'neutral'} /></td>
-                    <td className="px-4 py-3 text-[#53615a]">{c.relationshipStrength}</td>
-                    <td className="px-4 py-3 font-mono text-[#68766e]">{formatShortDate(c.lastInteractionAt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <button type="button" aria-label={`Archive ${c.fullName}`} onClick={() => archiveContact(c.id)} className="p-1 text-[#68766e] hover:text-[#9a3c35] cursor-pointer">
-                        <Archive className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No matching contacts"
+          description="Add a stakeholder or adjust your search and role filters."
+          actionLabel="Add Contact"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
+        <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+                <tr>
+                  <th className="text-left font-medium px-4 py-2.5">Contact</th>
+                  <th className="text-left font-medium px-4 py-2.5">Company</th>
+                  <th className="text-left font-medium px-4 py-2.5">Decision Role</th>
+                  <th className="text-left font-medium px-4 py-2.5">Influence</th>
+                  <th className="text-left font-medium px-4 py-2.5">Relationship</th>
+                  <th className="text-left font-medium px-4 py-2.5">Last Touch</th>
+                  <th className="text-right font-medium px-4 py-2.5">Archive</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#dce5dc]">
+                {rows.map((c) => {
+                  const comp = state.companies.find((x) => x.id === c.companyId);
+                  return (
+                    <tr key={c.id} className="hover:bg-[#eef3ed]">
+                      <td className="px-4 py-3">
+                        <p className="font-medium text-[#15231f]">{c.fullName}</p>
+                        <p className="text-[11px] text-[#68766e]">{c.jobTitle} · {c.email}</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <button type="button" onClick={() => onOpenCompany(c.companyId)} className="text-[#53615a] hover:text-[#174c3b] cursor-pointer">
+                          {comp?.name || '—'}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-[#15231f]">{c.decisionRole}</td>
+                      <td className="px-4 py-3"><StatusText label={c.influenceLevel} tone={c.influenceLevel === 'High' ? 'positive' : 'neutral'} /></td>
+                      <td className="px-4 py-3 text-[#53615a]">{c.relationshipStrength}</td>
+                      <td className="px-4 py-3 font-mono text-[#68766e]">{formatShortDate(c.lastInteractionAt)}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" aria-label={`Archive ${c.fullName}`} onClick={() => archiveContact(c.id)} className="p-1 text-[#68766e] hover:text-[#9a3c35] cursor-pointer">
+                          <Archive className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Add Stakeholder / Contact">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Company" required>
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <select required className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
             <Field label="Full Name" required>
-              <input className={inputCls} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+              <input required className={inputCls} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
             </Field>
             <Field label="Job Title"><input className={inputCls} value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} /></Field>
             <Field label="Department"><input className={inputCls} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></Field>
@@ -210,7 +243,7 @@ export function ContactsView({ onOpenCompany }: { onOpenCompany: (id: string) =>
           <Field label="Notes (Authority validation & context)">
             <textarea className={textareaCls} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Contact</PrimaryButton>
           </div>
@@ -222,7 +255,15 @@ export function ContactsView({ onOpenCompany }: { onOpenCompany: (id: string) =>
 
 export function StakeholderMapsView() {
   const { state } = useCrm();
-  const [selectedCompanyId, setSelectedCompanyId] = useState(state.companies[0]?.id || '');
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState(activeCompanies[0]?.id || '');
+
+  useEffect(() => {
+    if (activeCompanies.length === 0) return;
+    if (!selectedCompanyId || !activeCompanies.some((c) => c.id === selectedCompanyId)) {
+      setSelectedCompanyId(activeCompanies[0].id);
+    }
+  }, [activeCompanies, selectedCompanyId]);
 
   const stakeholders = state.contacts.filter((c) => !c.archived && c.companyId === selectedCompanyId);
   const opps = state.opportunities.filter((o) => !o.archived && o.companyId === selectedCompanyId);
@@ -250,7 +291,8 @@ export function StakeholderMapsView() {
             onChange={(e) => setSelectedCompanyId(e.target.value)}
             className="px-3 py-2 text-xs bg-[#ffffff] border border-[#c9d8c7] rounded-md text-[#15231f]"
           >
-            {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {activeCompanies.length === 0 && <option value="">No companies yet</option>}
+            {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         }
       />
@@ -304,12 +346,14 @@ export function StakeholderMapsView() {
 }
 
 export function ResearchReportsView() {
-  const { state, currentUser, addResearchReport, updateResearchReport } = useCrm();
-  const [selectedId, setSelectedId] = useState(state.researchReports[0]?.id || '');
+  const { state, currentUser, addResearchReport, updateResearchReport, showToast } = useCrm();
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
+  const activeReports = useMemo(() => state.researchReports.filter((r) => !r.archived), [state.researchReports]);
+  const [selectedId, setSelectedId] = useState(activeReports[0]?.id || '');
   const [open, setOpen] = useState(false);
 
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
+    companyId: '',
     title: '',
     summary: '',
     businessProfile: '',
@@ -325,14 +369,32 @@ export function ResearchReportsView() {
     sourceUrl: '',
   });
 
-  const activeReport = state.researchReports.find((r) => r.id === selectedId) || state.researchReports[0];
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => ({
+      ...prev,
+      companyId:
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '',
+    }));
+  }, [open, activeCompanies]);
+
+  const activeReport = activeReports.find((r) => r.id === selectedId) || activeReports[0];
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
+    if (!form.companyId) {
+      showToast('Select or create a company before creating a report.', 'error');
+      return;
+    }
+    if (!form.title.trim()) {
+      showToast('Report title is required.', 'error');
+      return;
+    }
     const created = addResearchReport({
       companyId: form.companyId,
-      title: form.title,
+      title: form.title.trim(),
       ownerId: currentUser.id,
       reportDate: new Date().toISOString().slice(0, 10),
       status: 'In Review',
@@ -355,6 +417,17 @@ export function ResearchReportsView() {
     });
     setSelectedId(created.id);
     setOpen(false);
+    setForm((prev) => ({
+      ...prev,
+      title: '',
+      summary: '',
+      technologyLandscape: '',
+      limitations: '',
+      findingTitle: '',
+      findingEvidence: '',
+      sourceLabel: '',
+      sourceUrl: '',
+    }));
   };
 
   const handleExport = () => {
@@ -386,9 +459,17 @@ export function ResearchReportsView() {
         }
       />
 
+      {activeReports.length === 0 ? (
+        <EmptyState
+          title="No research reports yet"
+          description="Create your first evidence-classified company intelligence report."
+          actionLabel="New Report"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
       <div className="grid lg:grid-cols-12 gap-5">
         <div className="lg:col-span-4 border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc] self-start">
-          {state.researchReports.filter((r) => !r.archived).map((r) => {
+          {activeReports.map((r) => {
             const comp = state.companies.find((c) => c.id === r.companyId);
             const active = activeReport?.id === r.id;
             return (
@@ -410,7 +491,7 @@ export function ResearchReportsView() {
         </div>
 
         <div className="lg:col-span-8 border border-[#dce5dc] rounded-md bg-[#ffffff] p-6 space-y-5">
-          {activeReport ? (
+          {activeReport && (
             <>
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-[#dce5dc] pb-4">
                 <div>
@@ -468,22 +549,24 @@ export function ResearchReportsView() {
                 )}
               </div>
             </>
-          ) : (
-            <EmptyState title="No research reports" description="Create your first company intelligence report." />
           )}
         </div>
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Research Report">
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Company" required>
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <select required className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
             <Field label="Report Title" required>
-              <input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+              <input required className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
             </Field>
           </div>
           <Field label="Summary"><textarea className={textareaCls} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} /></Field>
@@ -504,7 +587,7 @@ export function ResearchReportsView() {
             <Field label="Source Label"><input className={inputCls} value={form.sourceLabel} onChange={(e) => setForm({ ...form, sourceLabel: e.target.value })} placeholder="Annual Report, Website, Interview..." /></Field>
             <Field label="Source URL"><input className={inputCls} value={form.sourceUrl} onChange={(e) => setForm({ ...form, sourceUrl: e.target.value })} placeholder="https://..." /></Field>
           </div>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Report</PrimaryButton>
           </div>
@@ -515,12 +598,14 @@ export function ResearchReportsView() {
 }
 
 export function AssessmentsView() {
-  const { state, currentUser, addAssessment, convertFindingToOpportunity } = useCrm();
+  const { state, currentUser, addAssessment, convertFindingToOpportunity, showToast } = useCrm();
   const [audienceFilter, setAudienceFilter] = useState<'All' | 'Internal' | 'Client-Facing'>('All');
   const [open, setOpen] = useState(false);
 
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
+
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
+    companyId: '',
     title: '',
     audience: 'Internal' as 'Internal' | 'Client-Facing',
     scope: '',
@@ -533,11 +618,29 @@ export function AssessmentsView() {
     serviceCategory: 'Web Products & Custom Software' as ServicePillar,
   });
 
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => ({
+      ...prev,
+      companyId:
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '',
+    }));
+  }, [open, activeCompanies]);
+
   const rows = state.assessments.filter((a) => !a.archived && (audienceFilter === 'All' || a.audience === audienceFilter));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
+    if (!form.companyId) {
+      showToast('Select or create a company before saving an assessment.', 'error');
+      return;
+    }
+    if (!form.title.trim()) {
+      showToast('Assessment title is required.', 'error');
+      return;
+    }
     const findings: AssessmentFinding[] = form.findingTitle
       ? [{
           id: `af-${Date.now()}`,
@@ -599,6 +702,14 @@ export function AssessmentsView() {
         }
       />
 
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No assessments yet"
+          description="Create an internal or client-facing capability assessment to record evidence-backed findings."
+          actionLabel="New Assessment"
+          onAction={() => setOpen(true)}
+        />
+      ) : (
       <div className="space-y-5">
         {rows.map((a) => {
           const comp = state.companies.find((c) => c.id === a.companyId);
@@ -646,16 +757,20 @@ export function AssessmentsView() {
           );
         })}
       </div>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Assessment">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Company" required>
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <select required className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
-            <Field label="Title" required><input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+            <Field label="Title" required><input required className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Audience">
               <select className={selectCls} value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value as 'Internal' | 'Client-Facing' })}>
                 <option value="Internal">Internal</option>
@@ -684,7 +799,7 @@ export function AssessmentsView() {
             <Field label="Description & Recommended Action"><textarea className={textareaCls} value={form.findingDescription} onChange={(e) => setForm({ ...form, findingDescription: e.target.value })} /></Field>
             <Field label="Evidence"><input className={inputCls} value={form.findingEvidence} onChange={(e) => setForm({ ...form, findingEvidence: e.target.value })} /></Field>
           </div>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Assessment</PrimaryButton>
           </div>

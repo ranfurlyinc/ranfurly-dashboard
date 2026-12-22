@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Archive } from 'lucide-react';
 import type { PriorityLevel, TaskStatus } from '../../types/crm';
 import { useCrm } from '../../store/crm-context';
 import { formatShortDate } from '../../lib/crm-logic';
 import {
+  EmptyState,
   Field,
   Modal,
   PageHeader,
@@ -23,19 +24,44 @@ export function TasksView({
 }: {
   mode: 'mine' | 'team' | 'follow-ups' | 'calendar' | 'deadlines';
 }) {
-  const { state, currentUser, addTask, updateTask, archiveTask } = useCrm();
+  const { state, currentUser, addTask, updateTask, archiveTask, showToast } = useCrm();
   const [layout, setLayout] = useState<'list' | 'kanban'>('list');
   const [open, setOpen] = useState(false);
+
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
 
   const [form, setForm] = useState({
     title: '',
     description: '',
     assignedToId: currentUser.id,
-    companyId: state.companies[0]?.id || '',
+    companyId: '',
     priority: 'High' as PriorityLevel,
     dueDate: '2026-12-28',
     isFollowUp: mode === 'follow-ups',
   });
+
+  useEffect(() => {
+    setForm((prev) => ({
+      ...prev,
+      isFollowUp: mode === 'follow-ups',
+    }));
+  }, [mode]);
+
+  useEffect(() => {
+    if (!open) return;
+    setForm((prev) => ({
+      ...prev,
+      isFollowUp: mode === 'follow-ups',
+      assignedToId:
+        prev.assignedToId && state.teamMembers.some((m) => m.id === prev.assignedToId)
+          ? prev.assignedToId
+          : currentUser.id,
+      companyId:
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '',
+    }));
+  }, [open, mode, currentUser.id, state.teamMembers, activeCompanies]);
 
   const tasks = useMemo(() => {
     const base = state.tasks.filter((t) => !t.archived);
@@ -56,10 +82,18 @@ export function TasksView({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) return;
-    addTask({ ...form, status: 'Not Started' });
+    if (!form.title.trim()) {
+      showToast('Task title is required.', 'error');
+      return;
+    }
+    addTask({
+      ...form,
+      title: form.title.trim(),
+      companyId: form.companyId || undefined,
+      status: 'Not Started',
+    });
     setOpen(false);
-    setForm({ ...form, title: '', description: '' });
+    setForm((prev) => ({ ...prev, title: '', description: '' }));
   };
 
   return (
@@ -83,6 +117,14 @@ export function TasksView({
       />
 
       {layout === 'list' ? (
+        tasks.length === 0 ? (
+          <EmptyState
+            title="No tasks here yet"
+            description="Create a task or follow-up to track execution and upcoming deadlines."
+            actionLabel="New Task"
+            onAction={() => setOpen(true)}
+          />
+        ) : (
         <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -100,7 +142,7 @@ export function TasksView({
                 {tasks.map((t) => {
                   const owner = state.teamMembers.find((m) => m.id === t.assignedToId);
                   const comp = state.companies.find((c) => c.id === t.companyId);
-                  const overdue = t.status !== 'Completed' && t.status !== 'Cancelled' && t.dueDate < '2026-12-21';
+                  const overdue = t.status !== 'Completed' && t.status !== 'Cancelled' && t.dueDate < new Date().toISOString().slice(0, 10);
                   return (
                     <tr key={t.id} className="hover:bg-[#eef3ed]">
                       <td className="px-4 py-3">
@@ -134,32 +176,39 @@ export function TasksView({
             </table>
           </div>
         </div>
+        )
       ) : (
-        <div className="grid md:grid-cols-3 lg:grid-cols-5 gap-3">
-          {TASK_STATUSES.map((st) => {
-            const col = tasks.filter((t) => t.status === st);
-            return (
-              <div key={st} className="border border-[#dce5dc] rounded-md bg-[#f3f5f1] p-3 space-y-2.5">
-                <div className="flex items-center justify-between text-xs font-semibold border-b border-[#dce5dc] pb-2">
-                  <span>{st}</span>
-                  <span className="font-mono text-[#68766e]">{col.length}</span>
-                </div>
-                {col.map((t) => (
-                  <div key={t.id} className="border border-[#dce5dc] rounded bg-[#fbfcfb] p-3 text-xs space-y-1.5">
-                    <p className="font-medium text-[#15231f]">{t.title}</p>
-                    <p className="text-[11px] font-mono text-[#68766e]">Due {t.dueDate}</p>
-                    <StatusText label={t.priority} tone={statusToneForStage(t.priority)} />
+        <div className="overflow-x-auto pb-2">
+          <div className="grid grid-cols-5 gap-3 min-w-[900px]">
+            {TASK_STATUSES.map((st) => {
+              const col = tasks.filter((t) => t.status === st);
+              return (
+                <div key={st} className="border border-[#dce5dc] rounded-md bg-[#f3f5f1] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs font-semibold border-b border-[#dce5dc] pb-2">
+                    <span>{st}</span>
+                    <span className="font-mono text-[#68766e]">{col.length}</span>
                   </div>
-                ))}
-              </div>
-            );
-          })}
+                  {col.length === 0 ? (
+                    <p className="text-[11px] text-[#88a98e] py-4 text-center">No tasks</p>
+                  ) : (
+                    col.map((t) => (
+                      <div key={t.id} className="border border-[#dce5dc] rounded bg-[#fbfcfb] p-3 text-xs space-y-1.5">
+                        <p className="font-medium text-[#15231f]">{t.title}</p>
+                        <p className="text-[11px] font-mono text-[#68766e]">Due {t.dueDate}</p>
+                        <StatusText label={t.priority} tone={statusToneForStage(t.priority)} />
+                      </div>
+                    ))
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Create Task / Follow-up">
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Task Title" required><input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+          <Field label="Task Title" required><input required className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Assignee">
               <select className={selectCls} value={form.assignedToId} onChange={(e) => setForm({ ...form, assignedToId: e.target.value })}>
@@ -168,7 +217,8 @@ export function TasksView({
             </Field>
             <Field label="Related Company">
               <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <option value="">Internal (no company)</option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
             <Field label="Priority">
@@ -183,7 +233,7 @@ export function TasksView({
             <input type="checkbox" checked={form.isFollowUp} onChange={(e) => setForm({ ...form, isFollowUp: e.target.checked })} className="accent-[#174c3b]" />
             <span>Mark as follow-up</span>
           </label>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Create Task</PrimaryButton>
           </div>

@@ -99,7 +99,8 @@ export function QuickCreateDrawer({
     if (!oppCompanyId && defaultCompanyId) setOppCompanyId(defaultCompanyId);
     if (!outCompanyId && defaultCompanyId) setOutCompanyId(defaultCompanyId);
     if (!mtgCompanyId && defaultCompanyId) setMtgCompanyId(defaultCompanyId);
-  }, [kind, defaultCompanyId, ctCompanyId, oppCompanyId, outCompanyId, mtgCompanyId]);
+    if (!taskOwnerId && currentUser.id) setTaskOwnerId(currentUser.id);
+  }, [kind, defaultCompanyId, ctCompanyId, oppCompanyId, outCompanyId, mtgCompanyId, taskOwnerId, currentUser.id]);
 
   const dupMatches = useMemo(() => {
     if (kind !== 'company' || (!compName.trim() && !compWebsite.trim())) return [];
@@ -416,6 +417,7 @@ export function QuickCreateDrawer({
           <>
             <Field label="Account" required>
               <select className={selectCls} value={ctCompanyId} onChange={(e) => setCtCompanyId(e.target.value)} required>
+                <option value="" disabled>{companies.length === 0 ? 'No companies yet — create a company first' : 'Select an account...'}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -449,6 +451,7 @@ export function QuickCreateDrawer({
           <>
             <Field label="Account" required>
               <select className={selectCls} value={oppCompanyId} onChange={(e) => setOppCompanyId(e.target.value)} required>
+                <option value="" disabled>{companies.length === 0 ? 'No companies yet — create a company first' : 'Select an account...'}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -551,6 +554,7 @@ export function QuickCreateDrawer({
           <>
             <Field label="Account" required>
               <select className={selectCls} value={outCompanyId} onChange={(e) => setOutCompanyId(e.target.value)} required>
+                <option value="" disabled>{companies.length === 0 ? 'No companies yet — create a company first' : 'Select an account...'}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -576,6 +580,7 @@ export function QuickCreateDrawer({
           <>
             <Field label="Account" required>
               <select className={selectCls} value={mtgCompanyId} onChange={(e) => setMtgCompanyId(e.target.value)} required>
+                <option value="" disabled>{companies.length === 0 ? 'No companies yet — create a company first' : 'Select an account...'}</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}

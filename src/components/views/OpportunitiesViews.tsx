@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   Plus,
@@ -56,7 +56,8 @@ const LOSS_REASONS: LossReason[] = [
 ];
 
 export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: string) => void }) {
-  const { state, currentUser, permissions, addOpportunity, moveOpportunityStage, updateOpportunity } = useCrm();
+  const { state, currentUser, permissions, addOpportunity, moveOpportunityStage, updateOpportunity, showToast } = useCrm();
+  const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
   const [view, setView] = useState<OppViewMode>('kanban');
   const [search, setSearch] = useState('');
   const [serviceFilter, setServiceFilter] = useState('All');
@@ -82,7 +83,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
 
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({
-    companyId: state.companies[0]?.id || '',
+    companyId: '',
     title: '',
     serviceCategory: 'Web Products & Custom Software' as ServicePillar,
     estimatedValue: 100000,
@@ -98,6 +99,17 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
     proposedSolution: '',
     isExpansion: false,
   });
+
+  useEffect(() => {
+    if (!createOpen) return;
+    setForm((prev) => ({
+      ...prev,
+      companyId:
+        prev.companyId && activeCompanies.some((c) => c.id === prev.companyId)
+          ? prev.companyId
+          : activeCompanies[0]?.id || '',
+    }));
+  }, [createOpen, activeCompanies]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -123,10 +135,19 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.companyId) return;
-    const comp = state.companies.find((c) => c.id === form.companyId);
+    if (!form.companyId) {
+      showToast('Select or create a company before adding an opportunity.', 'error');
+      return;
+    }
+    if (!form.title.trim()) {
+      showToast('Opportunity title is required.', 'error');
+      return;
+    }
+    const comp = activeCompanies.find((c) => c.id === form.companyId);
+    const technicalLeadId =
+      state.teamMembers.find((m) => m.role === 'Technical Lead' && m.active)?.id || currentUser.id;
     addOpportunity({
-      title: form.title,
+      title: form.title.trim(),
       companyId: form.companyId,
       description: form.proposedSolution,
       businessProblem: form.businessProblem,
@@ -140,7 +161,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
       priority: form.priority,
       complexity: form.complexity,
       ownerId: currentUser.id,
-      technicalOwnerId: 'tm-tl',
+      technicalOwnerId: technicalLeadId,
       expectedCloseDate: form.expectedCloseDate,
       source: 'Direct BD',
       stage: form.stage,
@@ -205,7 +226,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
 
       {/* View Switcher & Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex items-center gap-0.5 p-1 bg-[#ffffff] border border-[#dce5dc] rounded-md overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-0.5 p-1 bg-[#ffffff] border border-[#dce5dc] rounded-md overflow-x-auto max-w-full">
           {(['kanban', 'table', 'list', 'company', 'owner', 'calendar'] as OppViewMode[]).map((m) => (
             <button
               key={m}
@@ -312,6 +333,9 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
 
       {/* Table View */}
       {view === 'table' && (
+        filtered.length === 0 ? (
+          <EmptyState title="No matching opportunities" description="Adjust your filters or create a new opportunity." actionLabel="New Opportunity" onAction={() => setCreateOpen(true)} />
+        ) : (
         <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -366,10 +390,14 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
             </table>
           </div>
         </div>
+        )
       )}
 
       {/* List View */}
       {view === 'list' && (
+        filtered.length === 0 ? (
+          <EmptyState title="No matching opportunities" description="Adjust your filters or create a new opportunity." actionLabel="New Opportunity" onAction={() => setCreateOpen(true)} />
+        ) : (
         <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc]">
           {filtered.map((o) => {
             const comp = state.companies.find((c) => c.id === o.companyId);
@@ -388,10 +416,14 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
             );
           })}
         </div>
+        )
       )}
 
       {/* Company-based & Owner-based grouped views */}
       {(view === 'company' || view === 'owner') && (
+        filtered.length === 0 ? (
+          <EmptyState title="No matching opportunities" description="Adjust your filters or create a new opportunity." actionLabel="New Opportunity" onAction={() => setCreateOpen(true)} />
+        ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {Array.from(
             filtered.reduce((map, o) => {
@@ -420,10 +452,14 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
             </div>
           ))}
         </div>
+        )
       )}
 
       {/* Calendar View (grouped by expected closing date) */}
       {view === 'calendar' && (
+        filtered.length === 0 ? (
+          <EmptyState title="No matching opportunities" description="Adjust your filters or create a new opportunity." actionLabel="New Opportunity" onAction={() => setCreateOpen(true)} />
+        ) : (
         <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc]">
           {[...filtered]
             .sort((a, b) => a.expectedCloseDate.localeCompare(b.expectedCloseDate))
@@ -440,6 +476,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
               </div>
             ))}
         </div>
+        )
       )}
 
       {/* Stage Change Confirmation Modal */}
@@ -471,7 +508,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
           <Field label="Stage Transition Note (Logged in Audit Trail)">
             <textarea className={textareaCls} value={moveNote} onChange={(e) => setMoveNote(e.target.value)} placeholder="Record approval reference, client feedback, or commercial confirmation..." />
           </Field>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setPendingMove(null)}>Cancel</SecondaryButton>
             <PrimaryButton
               disabled={pendingMove?.toStage === 'Won' && !permissions.approveCommercial}
@@ -537,7 +574,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
             />
           </Field>
 
-          <div className="flex justify-end gap-2.5">
+          <div className="flex flex-wrap justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setQualOpp(null)}>Close</SecondaryButton>
             {permissions.approveQualification && qualOpp && (
               <SecondaryButton
@@ -572,11 +609,14 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <Field label="Company" required>
-              <select className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
-                {state.companies.filter((c) => !c.archived).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <select required className={selectCls} value={form.companyId} onChange={(e) => setForm({ ...form, companyId: e.target.value })}>
+                <option value="" disabled>
+                  {activeCompanies.length === 0 ? 'No companies yet — create a company first' : 'Select a company...'}
+                </option>
+                {activeCompanies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
-            <Field label="Opportunity Title" required><input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
+            <Field label="Opportunity Title" required><input required className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Service Pillar">
               <select className={selectCls} value={form.serviceCategory} onChange={(e) => setForm({ ...form, serviceCategory: e.target.value as ServicePillar })}>
                 <option value="Web Products & Custom Software">Web Products &amp; Custom Software</option>
@@ -604,7 +644,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
             <input type="checkbox" id="isExp" checked={form.isExpansion} onChange={(e) => setForm({ ...form, isExpansion: e.target.checked })} className="accent-[#174c3b]" />
             <label htmlFor="isExp" className="text-[#344b39]">Existing client expansion opportunity</label>
           </div>
-          <div className="flex justify-end gap-2.5">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
             <SecondaryButton onClick={() => setCreateOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Create Opportunity</PrimaryButton>
           </div>

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertTriangle } from 'lucide-react';
 
 export function PageHeader({
@@ -220,18 +221,23 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b251c]/35 backdrop-blur-[2px] p-4 overflow-y-auto"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b251c]/40 backdrop-blur-[2px] p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -239,24 +245,25 @@ export function Modal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={`w-full ${maxWidth} bg-white border border-[#dce5dc] rounded-[11px] shadow-[0_18px_44px_#1a2d251c] overflow-hidden my-auto rf-enter`}>
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#dfe6e1] bg-[#fbfcfb]">
+      <div className={`w-full ${maxWidth} max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2.5rem)] flex flex-col bg-white border border-[#dce5dc] rounded-[11px] shadow-[0_22px_54px_rgba(11,37,28,0.22)] overflow-hidden rf-enter`}>
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[#dfe6e1] bg-[#fbfcfb] shrink-0">
           <div className="min-w-0">
             <h2 className="font-display text-[15px] font-bold tracking-[-0.02em] text-[#15231f]">{title}</h2>
-            {subtitle && <p className="text-xs text-[#53615a] mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-[#53615a] mt-0.5 leading-relaxed">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-[7px] text-[#53615a] hover:text-[#15231f] hover:bg-[#eef3ed] transition-colors cursor-pointer"
+            className="p-1.5 -mr-1 rounded-[7px] text-[#53615a] hover:text-[#15231f] hover:bg-[#eef3ed] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-5 max-h-[80vh] overflow-y-auto">{children}</div>
+        <div className="p-5 flex-1 min-h-0 overflow-y-auto">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

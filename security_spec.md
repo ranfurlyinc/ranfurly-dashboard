@@ -1,23 +1,36 @@
-# RanFurly Systems CRM — Security Specification
+# RanFurly Systems CRM — Invitation-Only Security Specification
 
-## 1. Data Invariants
-1. **Verified Workspace Identity**: All CRM reads and writes require an authenticated, email-verified user who is either the bootstrapped administrator (`19jzbcs0085@uetpeshawar.edu.pk`) or registered in `/team_members/{uid}` with `active == true`.
-2. **PII Isolation**: User emails and phones are isolated in `/users/{uid}/private/info` and readable only by `request.auth.uid == userId` or `isAdmin()`.
-3. **Immutable Ownership & Timestamps**: `createdBy` must equal `request.auth.uid` on create and remain immutable on update. `createdAt` must equal `request.time` on create and remain immutable; `updatedAt` must equal `request.time` on create and update.
-4. **Strict ID & String Bounds**: Every document path ID matches `^[a-zA-Z0-9_\-]+$` and `<= 128` chars; every string and bounded array enforces explicit `.size()` ceilings.
-5. **Append-Only Audit Trail**: `/audit_logs/{logId}` allows create by workspace members only when `actorId == request.auth.uid`; updates and deletes are unconditionally denied (`false`).
-6. **Terminal Commercial Controls**: Contracts (`Active`, `Completed`, `Terminated`) and approved/accepted proposals cannot be mutated by unauthorized roles; only `isAdmin()` or authorized commercial roles can execute terminal transitions.
+## 1. Data & Access Invariants
+1. **Strict Invitation-Only Access**: Having a Google account does NOT grant access. Every protected read and write requires:
+   - `request.auth != null` and `request.auth.token.email_verified == true`, AND
+   - Either the verified bootstrapped administrator (`19jzbcs0085@uetpeshawar.edu.pk`) OR an existing `/team_members/{uid}` document with `status == 'Active'` AND `active == true`.
+2. **Hashed Single-Use Invitations**: Raw 256-bit invitation tokens are never persisted in Firestore or logs. Each invitation is stored at `/invitations/{sha256Hex}`. Enumeration (`allow list`) is restricted strictly to `isAdmin()`.
+3. **Atomic Invitation Acceptance (`get()` + `getAfter()`)**: An invitee may create their own `/team_members/{uid}` ONLY inside the same atomic batch that transitions the matching `Pending`, unexpired (`expiresAt > request.time`), exact-email-matched (`emailNormalized == request.auth.token.email.lower()`) invitation to `Accepted` with `acceptedByUid == request.auth.uid`, copying the admin-approved `role` verbatim. Existing `Suspended`/`Revoked` records cannot be overwritten.
+4. **Immediate Suspension & Revocation**: Every Firestore rule evaluates live `team_members/{uid}` status and role on each request—no stale custom claims are trusted to preserve access after suspension, revocation, or role changes.
+5. **Least-Privilege RBAC**:
+   - `Administrator`: full access, user/invitation management, config, audit logs.
+   - `Management`: executive reads, all opportunities/proposals/contracts/negotiations, commercial approvals, audit log read.
+   - `Business Development Manager`: prospects, contacts, research, opportunities, outreach, meetings, proposals, negotiations read, tasks, client accounts.
+   - `Business Development Executive`: prospects, contacts, own opportunities/outreach/meetings/tasks.
+   - `Research Analyst`: companies, contacts, research reports, assessments, own tasks (no contracts, negotiations, proposals, or audit logs).
+   - `Technical Lead`: companies, contacts, research, assessments, opportunities (technical fields), meetings, handovers, own tasks.
+   - `Project Manager`: companies, contacts, won opportunities, handovers, client accounts, tasks.
+   - `Finance`: companies, opportunities, proposals, negotiations, contracts, client accounts, commercial reporting.
+6. **PII Isolation & Email Integrity**: `/users/{uid}/private/info` is readable only by `uid` or `isAdmin()`, and self-writes must match `request.auth.token.email.lower()`.
+7. **Append-Only Security Audit Trail**: `/audit_logs/{logId}` denies all updates and deletes; reads are restricted to `Administrator` and `Management`. Unauthorized verified users may only write strictly validated `UNAUTHORIZED_ACCESS_ATTEMPT` entries with `actorId == request.auth.uid`.
 
-## 2. The "Dirty Dozen" Malicious Payloads (All Must Yield PERMISSION_DENIED)
-1. Unauthenticated read on `/companies/c1`.
-2. Unverified admin email spoof (`email == '19jzbcs0085@uetpeshawar.edu.pk'`, `email_verified == false`) attempting write on `/config/pipeline`.
-3. Cross-user PII read: user B reading `/users/userA/private/info`.
-4. Identity spoofing: user A creating `/companies/c2` with `createdBy: "userB"`.
-5. Shadow field injection: creating `/companies/c3` with `"isVerified": true`.
-6. Value poisoning: updating `/opportunities/o1` setting `estimatedValue: "not-a-number"` or 10KB string title.
-7. ID poisoning: creating `/tasks/` with a 200-char ID containing invalid characters.
-8. Audit tampering: calling `update` or `delete` on `/audit_logs/l1`.
-9. Self-role escalation: non-admin updating `/team_members/{selfUid}` field `role: "Administrator"`.
-10. Timestamp forgery: creating `/outreach/a1` with a backdated client timestamp `createdAt != request.time`.
-11. Unbounded list injection: updating `/research_reports/r1` with `sources` array of length 50 (> 30 max).
-12. Soft-delete bypass: non-admin hard-deleting `/companies/c1` (`delete` forbidden outside admin).
+## 2. Adversarial Security Test Cases (All Must Yield PERMISSION_DENIED)
+1. Unauthenticated read on `/companies/c1` or `/invitations/{hash}`.
+2. Unverified Google email spoof (`email == '19jzbcs0085@uetpeshawar.edu.pk'`, `email_verified == false`).
+3. Uninvited verified Google account attempting `list` on `/companies` or `create` on `/team_members/{selfUid}`.
+4. Wrong Google email attempting `get`/`update` on another user's `/invitations/{hash}`.
+5. Expired invitation (`expiresAt <= request.time`) acceptance attempt.
+6. Revoked invitation (`status == 'Revoked'`) acceptance attempt.
+7. Reusing an already `Accepted` invitation.
+8. Accepting an invitation without atomically creating `/team_members/{uid}` (fails `existsAfter`).
+9. Creating `/team_members/{uid}` with escalated `role: 'Administrator'` when invitation grants `'Research Analyst'`.
+10. `Suspended` or `Revoked` user attempting any read/write or overwriting status via old invite.
+11. `Research Analyst` attempting to read `/contracts` or `/audit_logs` or write `/config`.
+12. `Business Development Executive` attempting to read/update another rep's `/opportunities` or mark an opportunity `Won`.
+13. Non-admin updating `/team_members/{selfUid}` `role`, `status`, or `active`, or mutating `/invitations`.
+14. Shadow field injection (`rawToken`, `isVerified`, etc.), client timestamp forgery (`createdAt != request.time`), or tampering with `/audit_logs`.

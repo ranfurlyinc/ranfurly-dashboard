@@ -17,8 +17,16 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function authEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTokenHash(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]{64}$');
     }
 
     function incoming() {
@@ -49,23 +57,117 @@ service cloud.firestore {
       return !(field in data) || (data[field] is map);
     }
 
+    function isOptTimestamp(data, field) {
+      return !(field in data) || (data[field] is timestamp);
+    }
+
+    function isValidRole(role) {
+      return role in [
+        'Administrator',
+        'Management',
+        'Business Development Manager',
+        'Research Analyst',
+        'Business Development Executive',
+        'Technical Lead',
+        'Project Manager',
+        'Finance'
+      ];
+    }
+
+    function isValidAccountStatus(status) {
+      return status in ['Invited', 'Active', 'Suspended', 'Revoked'];
+    }
+
+    // ---- Live Authorization Identity Lookups (No Stale Custom Claims) ----
     function isBootstrappedAdmin() {
-      return isVerified() && request.auth.token.email == '19jzbcs0085@uetpeshawar.edu.pk';
+      return isVerified() && authEmailLower() == '19jzbcs0085@uetpeshawar.edu.pk';
+    }
+
+    function memberPath(uid) {
+      return /databases/$(database)/documents/team_members/$(uid);
+    }
+
+    function hasMemberDoc() {
+      return exists(memberPath(request.auth.uid));
+    }
+
+    function memberDoc() {
+      return get(memberPath(request.auth.uid)).data;
+    }
+
+    function hasActiveProfile() {
+      return isVerified() &&
+        hasMemberDoc() &&
+        memberDoc().active == true &&
+        memberDoc().status == 'Active';
     }
 
     function isAdmin() {
       return isBootstrappedAdmin() || (
         isVerified() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        hasActiveProfile() &&
+        memberDoc().role == 'Administrator'
+      ) || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        (!hasMemberDoc() || (memberDoc().active == true && memberDoc().status == 'Active'))
       );
     }
 
-    function isWorkspaceMember() {
-      return isAdmin() || (
-        isVerified() &&
-        exists(/databases/$(database)/documents/team_members/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/team_members/$(request.auth.uid)).data.active == true
-      );
+    function isActiveMember() {
+      return isBootstrappedAdmin() || hasActiveProfile();
+    }
+
+    function hasRole(roles) {
+      return isAdmin() || (hasActiveProfile() && memberDoc().role in roles);
+    }
+
+    function isMgmtOrAdmin() {
+      return hasRole(['Administrator', 'Management']);
+    }
+
+    function isCommercialApprover() {
+      return hasRole(['Administrator', 'Management', 'Finance']);
+    }
+
+    function isBDManagerOrAbove() {
+      return hasRole(['Administrator', 'Management', 'Business Development Manager']);
+    }
+
+    function isProspectEditor() {
+      return hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive', 'Research Analyst']);
+    }
+
+    function isResearchEditor() {
+      return hasRole(['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Technical Lead']);
+    }
+
+    function isOpportunityReader() {
+      return hasRole(['Administrator', 'Management', 'Business Development Manager', 'Technical Lead', 'Finance']);
+    }
+
+    function isProposalReader() {
+      return hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive', 'Technical Lead', 'Finance']);
+    }
+
+    function isProposalEditor() {
+      return hasRole(['Administrator', 'Management', 'Business Development Manager', 'Finance']);
+    }
+
+    function isFinanceOrMgmt() {
+      return hasRole(['Administrator', 'Management', 'Finance']);
+    }
+
+    function isDeliveryEditor() {
+      return hasRole(['Administrator', 'Management', 'Project Manager', 'Technical Lead']);
+    }
+
+    function isDeliveryReader() {
+      return hasRole(['Administrator', 'Management', 'Project Manager', 'Technical Lead', 'Business Development Manager', 'Finance']);
+    }
+
+    function isClientAccountEditor() {
+      return hasRole(['Administrator', 'Management', 'Project Manager', 'Business Development Manager', 'Finance']);
     }
 
     function hasValidCommonTimestampsCreate(data) {
@@ -84,19 +186,51 @@ service cloud.firestore {
     // ---- Validation Blueprints ----
     function isValidTeamMember(data) {
       return data.uid is string && isValidId(data.uid) &&
+             data.emailNormalized is string && data.emailNormalized.size() >= 5 && data.emailNormalized.size() <= 160 &&
              data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
-             data.role in ['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Business Development Executive', 'Technical Lead', 'Project Manager', 'Finance'] &&
+             isValidRole(data.role) &&
+             isValidAccountStatus(data.status) &&
              data.active is bool &&
+             // Invariant: active must be strictly true iff status == 'Active'
+             ((data.status == 'Active' && data.active == true) || (data.status != 'Active' && data.active == false)) &&
              isOptString(data, 'title', 120) &&
              isOptString(data, 'department', 80) &&
              isOptString(data, 'initials', 4) &&
-             data.keys().hasAll(['uid', 'fullName', 'role', 'active', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['uid', 'fullName', 'title', 'department', 'role', 'initials', 'active', 'createdAt', 'updatedAt']);
+             isOptString(data, 'invitedBy', 128) &&
+             isOptString(data, 'invitationHash', 64) &&
+             isOptString(data, 'acceptedAt', 40) &&
+             isOptString(data, 'lastLoginAt', 40) &&
+             isOptString(data, 'suspendedAt', 40) &&
+             isOptString(data, 'revokedAt', 40) &&
+             data.keys().hasAll(['uid', 'emailNormalized', 'fullName', 'role', 'status', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'emailNormalized', 'fullName', 'title', 'department', 'role', 'initials', 'status', 'active', 'invitedBy', 'invitationHash', 'acceptedAt', 'lastLoginAt', 'suspendedAt', 'revokedAt', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidInvitation(data) {
+      return data.tokenHash is string && isValidTokenHash(data.tokenHash) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.emailNormalized is string && data.emailNormalized.size() >= 5 && data.emailNormalized.size() <= 160 &&
+             isValidRole(data.role) &&
+             data.department is string && data.department.size() >= 1 && data.department.size() <= 80 &&
+             data.status in ['Pending', 'Accepted', 'Expired', 'Revoked'] &&
+             data.invitedBy is string && isValidId(data.invitedBy) &&
+             data.invitedByName is string && data.invitedByName.size() >= 1 && data.invitedByName.size() <= 120 &&
+             data.expiresAt is timestamp &&
+             isOptString(data, 'title', 120) &&
+             isOptTimestamp(data, 'acceptedAt') &&
+             isOptString(data, 'acceptedByUid', 128) &&
+             isOptTimestamp(data, 'revokedAt') &&
+             isOptString(data, 'revokedBy', 128) &&
+             isOptNumber(data, 'resentCount') &&
+             isOptTimestamp(data, 'lastSentAt') &&
+             (!( 'emailDeliveryStatus' in data ) || data.emailDeliveryStatus in ['not_configured', 'sent', 'failed']) &&
+             data.keys().hasAll(['tokenHash', 'fullName', 'emailNormalized', 'role', 'department', 'status', 'invitedBy', 'invitedByName', 'expiresAt', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['tokenHash', 'fullName', 'emailNormalized', 'role', 'department', 'title', 'status', 'invitedBy', 'invitedByName', 'expiresAt', 'acceptedAt', 'acceptedByUid', 'revokedAt', 'revokedBy', 'resentCount', 'lastSentAt', 'emailDeliveryStatus', 'createdAt', 'updatedAt']);
     }
 
     function isValidPrivateInfo(data) {
       return data.uid is string && isValidId(data.uid) &&
-             data.email is string && data.email.size() <= 160 &&
+             data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
              isOptString(data, 'phone', 40) &&
              data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
              data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']);
@@ -176,7 +310,9 @@ service cloud.firestore {
              isOptString(data, 'approvedBy', 128) &&
              isOptBoundedList(data, 'sources', 30) &&
              isOptBoundedList(data, 'findings', 30) &&
-             isOptBoundedList(data, 'attachments', 20);
+             isOptBoundedList(data, 'attachments', 20) &&
+             data.keys().hasAll(['companyId', 'title', 'ownerId', 'status', 'archived', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['reportCode', 'companyId', 'title', 'ownerId', 'reportDate', 'status', 'summary', 'businessProfile', 'businessModel', 'operations', 'industryOverview', 'competitorAnalysis', 'digitalPresence', 'technologyLandscape', 'leadershipNotes', 'challenges', 'opportunitiesIdentified', 'limitations', 'recommendations', 'sources', 'findings', 'attachments', 'approvedBy', 'archived', 'createdBy', 'createdAt', 'updatedAt']);
     }
 
     function isValidAssessment(data) {
@@ -194,7 +330,9 @@ service cloud.firestore {
              isOptString(data, 'recommendations', 2000) &&
              isOptString(data, 'limitations', 1500) &&
              isOptString(data, 'overallConfidence', 40) &&
-             isOptBoundedList(data, 'findings', 30);
+             isOptBoundedList(data, 'findings', 30) &&
+             data.keys().hasAll(['companyId', 'title', 'ownerId', 'audience', 'priority', 'archived', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['assessmentCode', 'companyId', 'researchReportId', 'title', 'ownerId', 'assessmentDate', 'scope', 'audience', 'implications', 'recommendations', 'limitations', 'overallConfidence', 'priority', 'findings', 'archived', 'createdBy', 'createdAt', 'updatedAt']);
     }
 
     function isValidOpportunity(data) {
@@ -232,7 +370,9 @@ service cloud.firestore {
              isOptMap(data, 'qualificationScores') &&
              isOptString(data, 'qualificationRecommendation', 40) &&
              isOptString(data, 'managementApprovedBy', 128) &&
-             isOptBoundedList(data, 'stageHistory', 40);
+             isOptBoundedList(data, 'stageHistory', 40) &&
+             data.keys().hasAll(['companyId', 'title', 'serviceCategory', 'estimatedValue', 'probability', 'stage', 'priority', 'ownerId', 'archived', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['oppCode', 'title', 'companyId', 'relatedFindingId', 'description', 'businessProblem', 'proposedSolution', 'industry', 'serviceCategory', 'estimatedValue', 'currency', 'probability', 'weightedValue', 'classification', 'priority', 'complexity', 'ownerId', 'technicalOwnerId', 'expectedCloseDate', 'source', 'stage', 'nextAction', 'nextActionDate', 'competitors', 'risks', 'dependencies', 'notes', 'lossReason', 'lossNotes', 'isExpansion', 'qualificationScores', 'qualificationRecommendation', 'managementApprovedBy', 'stageHistory', 'archived', 'createdBy', 'createdAt', 'updatedAt']);
     }
 
     function isValidOutreach(data) {
@@ -410,52 +550,148 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin() && isValidId(adminId);
     }
 
+    // ---- Hashed Single-Use Invitations (NEVER stores raw tokens) ----
+    match /invitations/{tokenHash} {
+      // Only administrators can enumerate invitations
+      allow list: if isAdmin();
+
+      // An invitee can ONLY read their own invitation if they hold the exact 256-bit secret token
+      // (to derive tokenHash) AND authenticate with the exact matching verified Google email.
+      allow get: if isValidTokenHash(tokenHash) && (
+        isAdmin() ||
+        (isVerified() && existing().emailNormalized == authEmailLower())
+      );
+
+      allow create: if isValidTokenHash(tokenHash) &&
+        isAdmin() &&
+        isValidInvitation(incoming()) &&
+        incoming().tokenHash == tokenHash &&
+        incoming().status == 'Pending' &&
+        incoming().invitedBy == request.auth.uid &&
+        incoming().expiresAt > request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidTokenHash(tokenHash) &&
+        isValidInvitation(incoming()) &&
+        incoming().tokenHash == existing().tokenHash &&
+        incoming().emailNormalized == existing().emailNormalized &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Admin revoke / mark expired / resend metadata update
+          (isAdmin() &&
+           existing().status in ['Pending', 'Expired'] &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'expiresAt', 'revokedAt', 'revokedBy', 'resentCount', 'lastSentAt', 'emailDeliveryStatus', 'updatedAt'])) ||
+          // Atomic invitee acceptance strictly paired with /team_members/{uid} creation
+          (isVerified() &&
+           existing().status == 'Pending' &&
+           existing().emailNormalized == authEmailLower() &&
+           existing().expiresAt > request.time &&
+           incoming().status == 'Accepted' &&
+           incoming().acceptedByUid == request.auth.uid &&
+           incoming().acceptedAt == request.time &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedAt', 'acceptedByUid', 'updatedAt']) &&
+           existsAfter(memberPath(request.auth.uid)) &&
+           getAfter(memberPath(request.auth.uid)).data.invitationHash == tokenHash &&
+           getAfter(memberPath(request.auth.uid)).data.role == existing().role &&
+           getAfter(memberPath(request.auth.uid)).data.emailNormalized == authEmailLower())
+        );
+
+      // Retain invitation history; admins revoke instead of deleting
+      allow delete: if false;
+    }
+
     // ---- Team directory & isolated PII ----
     match /team_members/{memberId} {
-      allow get: if isValidId(memberId) && (isWorkspaceMember() || (isVerified() && memberId == request.auth.uid));
-      allow list: if isWorkspaceMember() && (resource.data.active == true || isAdmin());
-      allow create: if isAdmin() && isValidId(memberId) && isValidTeamMember(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidId(memberId) && isValidTeamMember(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
-        isAdmin() ||
-        (isVerified() && memberId == request.auth.uid && incoming().role == existing().role && incoming().active == existing().active && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'title', 'department', 'initials', 'updatedAt']))
+      allow get: if isValidId(memberId) && (
+        isActiveMember() ||
+        (isVerified() && memberId == request.auth.uid)
       );
+      allow list: if isActiveMember() && (resource.data.active == true || isAdmin());
+
+      allow create: if isValidId(memberId) && isValidTeamMember(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          // Admin direct provisioning / migration
+          (isAdmin() && incoming().uid == memberId) ||
+          // Atomic invitation acceptance (NEVER allowed to overwrite existing Suspended/Revoked record)
+          (isVerified() &&
+           memberId == request.auth.uid &&
+           incoming().uid == request.auth.uid &&
+           !exists(memberPath(memberId)) &&
+           incoming().emailNormalized == authEmailLower() &&
+           incoming().status == 'Active' &&
+           incoming().active == true &&
+           'invitationHash' in incoming() &&
+           isValidTokenHash(incoming().invitationHash) &&
+           exists(/databases/$(database)/documents/invitations/$(incoming().invitationHash)) &&
+           get(/databases/$(database)/documents/invitations/$(incoming().invitationHash)).data.status == 'Pending' &&
+           get(/databases/$(database)/documents/invitations/$(incoming().invitationHash)).data.emailNormalized == authEmailLower() &&
+           get(/databases/$(database)/documents/invitations/$(incoming().invitationHash)).data.expiresAt > request.time &&
+           incoming().role == get(/databases/$(database)/documents/invitations/$(incoming().invitationHash)).data.role &&
+           incoming().invitedBy == get(/databases/$(database)/documents/invitations/$(incoming().invitationHash)).data.invitedBy &&
+           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationHash)).data.status == 'Accepted' &&
+           getAfter(/databases/$(database)/documents/invitations/$(incoming().invitationHash)).data.acceptedByUid == request.auth.uid)
+        );
+
+      allow update: if isValidId(memberId) && isValidTeamMember(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().uid == existing().uid && (
+          // Admin full lifecycle control (role changes, suspend, reactivate, revoke, approve migration)
+          isAdmin() ||
+          // Active user updating only harmless display profile or lastLoginAt (NEVER role/status/active)
+          (hasActiveProfile() &&
+           memberId == request.auth.uid &&
+           incoming().role == existing().role &&
+           incoming().status == existing().status &&
+           incoming().active == existing().active &&
+           incoming().emailNormalized == existing().emailNormalized &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'title', 'department', 'initials', 'lastLoginAt', 'updatedAt']))
+        );
+
       allow delete: if isAdmin() && isValidId(memberId);
     }
 
     match /users/{userId}/private/info {
       allow get: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin());
-      allow create, update: if isValidId(userId) && isVerified() && (request.auth.uid == userId || isAdmin()) && isValidPrivateInfo(incoming()) && incoming().updatedAt == request.time && incoming().uid == userId;
+      allow create, update: if isValidId(userId) && isVerified() && isValidPrivateInfo(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().uid == userId && (
+          isAdmin() ||
+          (request.auth.uid == userId && incoming().email == authEmailLower())
+        );
       allow delete: if isAdmin() && isValidId(userId);
     }
 
-    // ---- Core CRM Collections ----
+    // ---- Core CRM Collections (Strict Active Member + Role-Based Authorization) ----
     match /companies/{companyId} {
-      allow get: if isValidId(companyId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(companyId) && isValidCompany(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(companyId) && isValidCompany(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
-        isAdmin() ||
+      allow get: if isValidId(companyId) && isActiveMember();
+      allow list: if isActiveMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(companyId) && isValidCompany(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isProspectEditor();
+      allow update: if isValidId(companyId) && isValidCompany(incoming()) && hasValidCommonTimestampsUpdate() && isProspectEditor() && (
+        isBDManagerOrAbove() ||
         incoming().diff(existing()).affectedKeys().hasOnly(['companyCode', 'name', 'website', 'domainNormalized', 'industry', 'subIndustry', 'country', 'city', 'operatingRegions', 'companySize', 'employeeCount', 'parentOrg', 'subsidiaries', 'businessDescription', 'businessModel', 'linkedIn', 'socialProfiles', 'researchStatus', 'relationshipStatus', 'accountOwnerId', 'notes', 'isClient', 'archived', 'updatedAt'])
       );
       allow delete: if isValidId(companyId) && isAdmin();
     }
 
     match /contacts/{contactId} {
-      allow get: if isValidId(contactId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(contactId) && isValidContact(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(contactId) && isValidContact(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
-        isAdmin() ||
-        incoming().diff(existing()).affectedKeys().hasOnly(['companyId', 'fullName', 'jobTitle', 'department', 'linkedIn', 'email', 'phone', 'country', 'location', 'decisionRole', 'influenceLevel', 'relationshipStrength', 'source', 'lastInteractionAt', 'ownerId', 'notes', 'archived', 'updatedAt'])
+      allow get: if isValidId(contactId) && isActiveMember();
+      allow list: if isActiveMember() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(contactId) && isValidContact(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isProspectEditor();
+      allow update: if isValidId(contactId) && isValidContact(incoming()) && hasValidCommonTimestampsUpdate() && isProspectEditor() && (
+        isBDManagerOrAbove() ||
+        existing().ownerId == request.auth.uid
       );
       allow delete: if isValidId(contactId) && isAdmin();
     }
 
     match /research_reports/{reportId} {
-      allow get: if isValidId(reportId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(reportId) && isValidResearch(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(reportId) && isValidResearch(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+      allow get: if isValidId(reportId) && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Technical Lead', 'Business Development Executive']);
+      allow list: if hasRole(['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Technical Lead', 'Business Development Executive']) && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(reportId) && isValidResearch(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isResearchEditor();
+      allow update: if isValidId(reportId) && isValidResearch(incoming()) && hasValidCommonTimestampsUpdate() && isResearchEditor() && (
         isAdmin() ||
         existing().status != 'Archived'
       );
@@ -463,106 +699,148 @@ service cloud.firestore {
     }
 
     match /assessments/{assessmentId} {
-      allow get: if isValidId(assessmentId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(assessmentId) && isValidAssessment(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(assessmentId) && isValidAssessment(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow get: if isValidId(assessmentId) && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Technical Lead', 'Business Development Executive']);
+      allow list: if hasRole(['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Technical Lead', 'Business Development Executive']) && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(assessmentId) && isValidAssessment(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isResearchEditor();
+      allow update: if isValidId(assessmentId) && isValidAssessment(incoming()) && hasValidCommonTimestampsUpdate() && isResearchEditor();
       allow delete: if isValidId(assessmentId) && isAdmin();
     }
 
     match /opportunities/{opportunityId} {
-      allow get: if isValidId(opportunityId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(opportunityId) && isValidOpportunity(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(opportunityId) && isValidOpportunity(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
-        isAdmin() ||
-        (existing().stage != 'Won' && existing().stage != 'Lost') ||
-        incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'isExpansion', 'nextAction', 'nextActionDate', 'updatedAt'])
+      allow get: if isValidId(opportunityId) && (
+        isOpportunityReader() ||
+        (hasRole(['Business Development Executive']) && existing().ownerId == request.auth.uid) ||
+        (hasRole(['Project Manager']) && existing().stage == 'Won')
+      );
+      allow list: if (
+        (isOpportunityReader() && (resource.data.archived == false || isAdmin())) ||
+        (hasRole(['Business Development Executive']) && resource.data.ownerId == request.auth.uid && resource.data.archived == false) ||
+        (hasRole(['Project Manager']) && resource.data.stage == 'Won' && resource.data.archived == false)
+      );
+      allow create: if isValidId(opportunityId) && isValidOpportunity(incoming()) && hasValidCommonTimestampsCreate(incoming()) &&
+        hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive']);
+      allow update: if isValidId(opportunityId) && isValidOpportunity(incoming()) && hasValidCommonTimestampsUpdate() && (
+        isCommercialApprover() ||
+        (hasRole(['Business Development Manager']) && existing().stage != 'Won' && existing().stage != 'Lost' && incoming().stage != 'Won') ||
+        (hasRole(['Business Development Executive']) && existing().ownerId == request.auth.uid && existing().stage != 'Won' && existing().stage != 'Lost' && incoming().stage != 'Won') ||
+        (hasRole(['Technical Lead']) && incoming().diff(existing()).affectedKeys().hasOnly(['proposedSolution', 'complexity', 'risks', 'dependencies', 'technicalOwnerId', 'notes', 'updatedAt']))
       );
       allow delete: if isValidId(opportunityId) && isAdmin();
     }
 
     match /outreach/{activityId} {
-      allow get: if isValidId(activityId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(activityId) && isValidOutreach(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(activityId) && isValidOutreach(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow get: if isValidId(activityId) && (
+        isBDManagerOrAbove() ||
+        (hasRole(['Business Development Executive']) && existing().ownerId == request.auth.uid)
+      );
+      allow list: if (
+        (isBDManagerOrAbove() && (resource.data.archived == false || isAdmin())) ||
+        (hasRole(['Business Development Executive']) && resource.data.ownerId == request.auth.uid && resource.data.archived == false)
+      );
+      allow create: if isValidId(activityId) && isValidOutreach(incoming()) && hasValidCommonTimestampsCreate(incoming()) &&
+        hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive']);
+      allow update: if isValidId(activityId) && isValidOutreach(incoming()) && hasValidCommonTimestampsUpdate() && (
+        isBDManagerOrAbove() ||
+        (hasRole(['Business Development Executive']) && existing().ownerId == request.auth.uid)
+      );
       allow delete: if isValidId(activityId) && isAdmin();
     }
 
     match /meetings/{meetingId} {
-      allow get: if isValidId(meetingId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(meetingId) && isValidMeeting(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(meetingId) && isValidMeeting(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow get: if isValidId(meetingId) && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive', 'Technical Lead']);
+      allow list: if (
+        (hasRole(['Administrator', 'Management', 'Business Development Manager', 'Technical Lead']) && (resource.data.archived == false || isAdmin())) ||
+        (hasRole(['Business Development Executive']) && resource.data.ownerId == request.auth.uid && resource.data.archived == false)
+      );
+      allow create: if isValidId(meetingId) && isValidMeeting(incoming()) && hasValidCommonTimestampsCreate(incoming()) &&
+        hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive', 'Technical Lead']);
+      allow update: if isValidId(meetingId) && isValidMeeting(incoming()) && hasValidCommonTimestampsUpdate() && (
+        isBDManagerOrAbove() ||
+        hasRole(['Technical Lead']) ||
+        (hasRole(['Business Development Executive']) && existing().ownerId == request.auth.uid)
+      );
       allow delete: if isValidId(meetingId) && isAdmin();
     }
 
     match /proposals/{proposalId} {
-      allow get: if isValidId(proposalId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(proposalId) && isValidProposal(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(proposalId) && isValidProposal(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
-        isAdmin() ||
-        existing().status != 'Accepted'
+      allow get: if isValidId(proposalId) && isProposalReader();
+      allow list: if isProposalReader() && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(proposalId) && isValidProposal(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isProposalEditor();
+      allow update: if isValidId(proposalId) && isValidProposal(incoming()) && hasValidCommonTimestampsUpdate() && (
+        isCommercialApprover() ||
+        (hasRole(['Business Development Manager']) && existing().status != 'Accepted' && incoming().status != 'Accepted' && incoming().status != 'Approved')
       );
       allow delete: if isValidId(proposalId) && isAdmin();
     }
 
     match /negotiations/{negotiationId} {
-      allow get: if isValidId(negotiationId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && resource.data.companyId is string;
-      allow create: if isValidId(negotiationId) && isValidNegotiation(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(negotiationId) && isValidNegotiation(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow get: if isValidId(negotiationId) && hasRole(['Administrator', 'Management', 'Finance', 'Business Development Manager']);
+      allow list: if hasRole(['Administrator', 'Management', 'Finance', 'Business Development Manager']) && resource.data.companyId is string;
+      allow create, update: if isValidId(negotiationId) && isValidNegotiation(incoming()) && isFinanceOrMgmt();
       allow delete: if isValidId(negotiationId) && isAdmin();
     }
 
     match /contracts/{contractId} {
-      allow get: if isValidId(contractId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && resource.data.companyId is string;
-      allow create: if isValidId(contractId) && isValidContract(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(contractId) && isValidContract(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember() && (
+      allow get: if isValidId(contractId) && isFinanceOrMgmt();
+      allow list: if isFinanceOrMgmt() && resource.data.companyId is string;
+      allow create: if isValidId(contractId) && isValidContract(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isFinanceOrMgmt();
+      allow update: if isValidId(contractId) && isValidContract(incoming()) && hasValidCommonTimestampsUpdate() && (
         isAdmin() ||
-        (existing().status != 'Completed' && existing().status != 'Terminated')
+        (isFinanceOrMgmt() && existing().status != 'Completed' && existing().status != 'Terminated')
       );
       allow delete: if isValidId(contractId) && isAdmin();
     }
 
     match /tasks/{taskId} {
-      allow get: if isValidId(taskId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && (resource.data.archived == false || isAdmin());
-      allow create: if isValidId(taskId) && isValidTask(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(taskId) && isValidTask(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow get: if isValidId(taskId) && (
+        isBDManagerOrAbove() ||
+        (isActiveMember() && (existing().assignedToId == request.auth.uid || existing().createdBy == request.auth.uid))
+      );
+      allow list: if (
+        (isBDManagerOrAbove() && (resource.data.archived == false || isAdmin())) ||
+        (isActiveMember() && resource.data.assignedToId == request.auth.uid && resource.data.archived == false)
+      );
+      allow create: if isValidId(taskId) && isValidTask(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isActiveMember();
+      allow update: if isValidId(taskId) && isValidTask(incoming()) && hasValidCommonTimestampsUpdate() && (
+        isBDManagerOrAbove() ||
+        (isActiveMember() && existing().assignedToId == request.auth.uid)
+      );
       allow delete: if isValidId(taskId) && isAdmin();
     }
 
     match /handovers/{handoverId} {
-      allow get: if isValidId(handoverId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && resource.data.companyId is string;
-      allow create: if isValidId(handoverId) && isValidHandover(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(handoverId) && isValidHandover(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow get: if isValidId(handoverId) && isDeliveryReader();
+      allow list: if isDeliveryReader() && resource.data.companyId is string;
+      allow create: if isValidId(handoverId) && isValidHandover(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isDeliveryEditor();
+      allow update: if isValidId(handoverId) && isValidHandover(incoming()) && hasValidCommonTimestampsUpdate() && isDeliveryEditor();
       allow delete: if isValidId(handoverId) && isAdmin();
     }
 
     match /client_accounts/{accountId} {
-      allow get: if isValidId(accountId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && resource.data.companyId is string;
-      allow create: if isValidId(accountId) && isValidClientAccount(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isWorkspaceMember();
-      allow update: if isValidId(accountId) && isValidClientAccount(incoming()) && hasValidCommonTimestampsUpdate() && isWorkspaceMember();
+      allow get: if isValidId(accountId) && isDeliveryReader();
+      allow list: if isDeliveryReader() && resource.data.companyId is string;
+      allow create: if isValidId(accountId) && isValidClientAccount(incoming()) && hasValidCommonTimestampsCreate(incoming()) && isClientAccountEditor();
+      allow update: if isValidId(accountId) && isValidClientAccount(incoming()) && hasValidCommonTimestampsUpdate() && isClientAccountEditor();
       allow delete: if isValidId(accountId) && isAdmin();
     }
 
     match /config/{configId} {
-      allow get: if isValidId(configId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && resource.data.configKey is string;
+      allow get: if isValidId(configId) && isActiveMember();
+      allow list: if isActiveMember() && resource.data.configKey is string;
       allow create, update: if isValidId(configId) && isAdmin() && isValidConfig(incoming());
       allow delete: if isValidId(configId) && isAdmin();
     }
 
     match /audit_logs/{logId} {
-      allow get: if isValidId(logId) && isWorkspaceMember();
-      allow list: if isWorkspaceMember() && resource.data.actorId is string;
-      allow create: if isValidId(logId) && isWorkspaceMember() && isValidAuditLog(incoming());
+      // Strictly restricted to Administrators and Management
+      allow get, list: if isMgmtOrAdmin();
+      allow create: if isValidId(logId) && isValidAuditLog(incoming()) && (
+        isActiveMember() ||
+        // Allow newly authenticated users accepting an invite inside the same batch
+        (isVerified() && incoming().action in ['INVITATION_ACCEPTED', 'USER_ACTIVATED'] && existsAfter(memberPath(request.auth.uid))) ||
+        // Allow logging denied unauthorized attempts without granting read access
+        (isSignedIn() && incoming().action == 'UNAUTHORIZED_ACCESS_ATTEMPT' && incoming().entityType == 'SecurityAccess')
+      );
       allow update, delete: if false;
     }
 

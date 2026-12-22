@@ -8,6 +8,10 @@ export type UserRole =
   | 'Project Manager'
   | 'Finance';
 
+export type UserAccountStatus = 'Invited' | 'Active' | 'Suspended' | 'Revoked';
+
+export type InvitationStatus = 'Pending' | 'Accepted' | 'Expired' | 'Revoked';
+
 export type ServicePillar =
   | 'Web Products & Custom Software'
   | 'AI & Intelligent Workflows'
@@ -178,11 +182,42 @@ export interface TeamMember {
   uid: string;
   fullName: string;
   email?: string;
+  emailNormalized?: string;
   title: string;
   department: string;
   role: UserRole;
   initials: string;
   active: boolean;
+  status?: UserAccountStatus;
+  invitedBy?: string;
+  invitationHash?: string;
+  acceptedAt?: string;
+  lastLoginAt?: string;
+  suspendedAt?: string;
+  revokedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InvitationRecord {
+  id: string;
+  tokenHash: string;
+  fullName: string;
+  emailNormalized: string;
+  role: UserRole;
+  department: string;
+  title?: string;
+  status: InvitationStatus;
+  invitedBy: string;
+  invitedByName: string;
+  expiresAt: string;
+  acceptedAt?: string;
+  acceptedByUid?: string;
+  revokedAt?: string;
+  revokedBy?: string;
+  resentCount?: number;
+  lastSentAt?: string;
+  emailDeliveryStatus?: 'not_configured' | 'sent' | 'failed';
   createdAt: string;
   updatedAt: string;
 }
@@ -645,6 +680,8 @@ export interface AuditLog {
 
 export interface CrmState {
   teamMembers: TeamMember[];
+  invitations?: InvitationRecord[];
+  rolePermissionOverrides?: Partial<Record<UserRole, Partial<PermissionSet>>>;
   companies: Company[];
   contacts: Contact[];
   researchReports: ResearchReport[];

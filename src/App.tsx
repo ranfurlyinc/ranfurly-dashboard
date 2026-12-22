@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Lock } from 'lucide-react';
 import type { NavRouteId } from './types/crm';
 import { CrmProvider, useCrm } from './store/crm-context';
+import { canAccessRoute } from './lib/security-auth';
 import { ErrorBoundary } from './components/ui/Primitives';
 import { SignInGate } from './components/SignInGate';
 import { Shell } from './components/Shell';
-import { LoadingSkeleton } from './components/ui/DesignSystem';
+import { LoadingSkeleton, RanFurlyLogo } from './components/ui/DesignSystem';
 import type { QuickCreateKind } from './components/QuickCreateDrawer';
 import {
   ActivityFeedView,
@@ -53,14 +55,45 @@ import {
   AdminTemplatesView,
 } from './components/views/AdminViews';
 
+function RouteDeniedState({ role }: { role: string }) {
+  return (
+    <div className="max-w-lg mx-auto mt-16 bg-white border border-[#dce5dc] rounded-[9px] p-8 text-center">
+      <div className="w-10 h-10 rounded-[7px] bg-[#fbf1f0] border border-[#e6c2be] text-[#9a3c35] flex items-center justify-center mx-auto mb-4">
+        <Lock className="w-4 h-4" />
+      </div>
+      <h2 className="font-display text-lg font-bold text-[#15231f]">Restricted Module</h2>
+      <p className="text-xs text-[#53615a] mt-2 leading-relaxed">
+        Your current role (<span className="font-semibold text-[#15231f]">{role}</span>) does not have permission to access this module. Contact a RanFurly administrator if you require elevated access.
+      </p>
+    </div>
+  );
+}
+
 function CrmWorkspace() {
-  const { mode, loadingData } = useCrm();
+  const { mode, authReady, loadingData, currentUser, permissions } = useCrm();
   const [route, setRoute] = useState<NavRouteId>('exec-dashboard');
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
   const [designSystemOpen, setDesignSystemOpen] = useState(false);
   const [quickCreateKind, setQuickCreateKind] = useState<QuickCreateKind | null>(null);
 
-  if (mode === 'unauthenticated') {
+  // Move non-executive roles off Executive Dashboard automatically on login or role change
+  useEffect(() => {
+    if (mode === 'authorized' && route === 'exec-dashboard' && !permissions.viewExecutiveDashboard) {
+      setRoute('my-dashboard');
+    }
+  }, [mode, route, permissions.viewExecutiveDashboard]);
+
+  // Never mount the CRM shell or expose data until authorization succeeds
+  if (!authReady || mode === 'loading') {
+    return (
+      <div className="min-h-screen bg-[#f5f7f5] flex flex-col items-center justify-center gap-4 px-6">
+        <RanFurlyLogo variant="light" height={28} />
+        <p className="text-xs font-medium text-[#53615a]">Verifying workspace authorization...</p>
+      </div>
+    );
+  }
+
+  if (mode !== 'authorized') {
     return <SignInGate />;
   }
 
@@ -77,6 +110,10 @@ function CrmWorkspace() {
   const renderPage = () => {
     if (loadingData) {
       return <LoadingSkeleton rows={4} />;
+    }
+
+    if (!canAccessRoute(currentUser.role, route, permissions)) {
+      return <RouteDeniedState role={currentUser.role} />;
     }
 
     if (selectedCompanyId) {
@@ -182,12 +219,7 @@ function CrmWorkspace() {
         return <AdminAuditLogsView />;
       default:
         return (
-          <ExecutiveDashboardView
-            onNavigate={navigate}
-            onOpenCompany={openCompany}
-            onNewOpportunity={() => setQuickCreateKind('opportunity')}
-            onOpenDesignSystem={() => setDesignSystemOpen(true)}
-          />
+          <MyDashboardView onNavigate={navigate} onOpenCompany={openCompany} />
         );
     }
   };

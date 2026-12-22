@@ -1,9 +1,30 @@
-import { useState } from 'react';
-import { Download, Plus } from 'lucide-react';
-import type { UserRole } from '../../types/crm';
-import { useCrm } from '../../store/crm-context';
-import { ROLE_PERMISSIONS, buildCsv, formatShortDate } from '../../lib/crm-logic';
+import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Ban,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Mail,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  UserPlus,
+  UserX,
+} from 'lucide-react';
+import type { InvitationRecord, PermissionSet, UserRole } from '../../types/crm';
+import { useCrm } from '../../store/crm-context';
+import { buildCsv, formatShortDate } from '../../lib/crm-logic';
+import {
+  ALL_USER_ROLES,
+  getEffectiveInvitationStatus,
+  needsLegacyApproval,
+  resolveAccountStatus,
+  resolveRolePermissions,
+} from '../../lib/security-auth';
+import {
+  ConfirmDialog,
   Field,
   Modal,
   PageHeader,
@@ -15,94 +36,611 @@ import {
   textareaCls,
 } from '../ui/Primitives';
 
-const ALL_ROLES: UserRole[] = [
-  'Administrator',
-  'Management',
-  'Business Development Manager',
-  'Research Analyst',
-  'Business Development Executive',
-  'Technical Lead',
-  'Project Manager',
-  'Finance',
-];
+function defaultExpiryDate(daysAhead = 7): string {
+  return new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
+}
+
+function statusPillClasses(status: string): string {
+  switch (status) {
+    case 'Active':
+    case 'Accepted':
+      return 'bg-[#edf4e8] border-[#c9d8c7] text-[#174c3b]';
+    case 'Pending':
+    case 'Invited':
+      return 'bg-[#f8f4e9] border-[#e7dfc9] text-[#806c42]';
+    case 'Suspended':
+    case 'Expired':
+      return 'bg-[#edf3f5] border-[#cbdce1] text-[#466b74]';
+    case 'Revoked':
+    default:
+      return 'bg-[#fbf1f0] border-[#e6c2be] text-[#9a3c35]';
+  }
+}
 
 export function AdminTeamView() {
-  const { state, addTeamMember, updateTeamMemberRole } = useCrm();
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ fullName: '', title: '', department: 'Business Development', role: 'Business Development Executive' as UserRole });
+  const {
+    state,
+    currentUser,
+    emailProviderConfigured,
+    createInvitation,
+    resendInvitation,
+    revokeInvitation,
+    updateTeamMemberRole,
+    suspendTeamMember,
+    reactivateTeamMember,
+    revokeTeamMember,
+    approveLegacyMember,
+    showToast,
+  } = useCrm();
 
-  const handleAdd = (e: React.FormEvent) => {
+  const [activeTab, setActiveTab] = useState<'users' | 'invitations' | 'migration'>('users');
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [inviteForm, setInviteForm] = useState({
+    fullName: '',
+    email: '',
+    role: 'Business Development Executive' as UserRole,
+    department: 'Business Development',
+    title: '',
+    expiresAt: defaultExpiryDate(7),
+  });
+  const [issuedLink, setIssuedLink] = useState<{
+    email: string;
+    role: UserRole;
+    expiresAt: string;
+    url: string;
+    isResend: boolean;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    tone: 'danger' | 'primary';
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+
+  const invitations = state.invitations || [];
+  const legacyUsers = useMemo(
+    () => state.teamMembers.filter((m) => needsLegacyApproval(m)),
+    [state.teamMembers]
+  );
+  const managedUsers = useMemo(
+    () => state.teamMembers.filter((m) => !needsLegacyApproval(m)),
+    [state.teamMembers]
+  );
+  const pendingInviteCount = useMemo(
+    () =>
+      invitations.filter(
+        (i) => getEffectiveInvitationStatus(i.status, i.expiresAt) === 'Pending'
+      ).length,
+    [invitations]
+  );
+
+  const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.fullName.trim()) return;
-    const initials = form.fullName.split(/\s+/).map((w) => w[0]?.toUpperCase()).join('').slice(0, 2);
-    addTeamMember({ ...form, initials, active: true });
-    setOpen(false);
-    setForm({ ...form, fullName: '', title: '' });
+    setSubmitting(true);
+    try {
+      const result = await createInvitation(inviteForm);
+      setInviteOpen(false);
+      setIssuedLink({
+        email: result.invitation.emailNormalized,
+        role: result.invitation.role,
+        expiresAt: result.invitation.expiresAt,
+        url: result.inviteLink,
+        isResend: false,
+      });
+      setCopied(false);
+      setActiveTab('invitations');
+      setInviteForm({
+        fullName: '',
+        email: '',
+        role: 'Business Development Executive',
+        department: 'Business Development',
+        title: '',
+        expiresAt: defaultExpiryDate(7),
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to create invitation.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResend = async (inv: InvitationRecord) => {
+    try {
+      const result = await resendInvitation(inv.id, defaultExpiryDate(7));
+      setIssuedLink({
+        email: result.invitation.emailNormalized,
+        role: result.invitation.role,
+        expiresAt: result.invitation.expiresAt,
+        url: result.inviteLink,
+        isResend: true,
+      });
+      setCopied(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to resend invitation.', 'error');
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!issuedLink) return;
+    try {
+      await navigator.clipboard.writeText(issuedLink.url);
+      setCopied(true);
+      showToast('Secure invitation link copied to clipboard.');
+    } catch {
+      showToast('Select and copy the link manually.', 'info');
+    }
   };
 
   return (
-    <div>
+    <div className="space-y-5">
       <PageHeader
-        breadcrumb="Administration / Team Members"
-        title="Team Members"
-        description="Manage RanFurly Systems internal users and assign role-based permissions."
-        actions={<PrimaryButton onClick={() => setOpen(true)}><Plus className="w-3.5 h-3.5" /><span>Add Member</span></PrimaryButton>}
+        eyebrow="Administration · Access Control"
+        title="Team Management"
+        description="Strict invitation-only onboarding, account lifecycle controls, and live role enforcement for RanFurly Systems CRM."
+        actions={
+          <PrimaryButton onClick={() => setInviteOpen(true)}>
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Invite Member</span>
+          </PrimaryButton>
+        }
       />
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
-        <table className="w-full text-xs">
-          <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
-            <tr>
-              <th className="text-left font-medium px-5 py-2.5">Member</th>
-              <th className="text-left font-medium px-4 py-2.5">Title</th>
-              <th className="text-left font-medium px-4 py-2.5">Department</th>
-              <th className="text-left font-medium px-5 py-2.5">Assigned Role</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#dce5dc]">
-            {state.teamMembers.map((m) => (
-              <tr key={m.id} className="hover:bg-[#eef3ed]">
-                <td className="px-5 py-3 font-medium text-[#15231f]">{m.fullName}</td>
-                <td className="px-4 py-3 text-[#53615a]">{m.title}</td>
-                <td className="px-4 py-3 text-[#53615a]">{m.department}</td>
-                <td className="px-5 py-3">
-                  <select
-                    aria-label={`Role for ${m.fullName}`}
-                    value={m.role}
-                    onChange={(e) => updateTeamMemberRole(m.id, e.target.value as UserRole)}
-                    className="px-2.5 py-1 text-xs bg-[#f5f7f5] border border-[#dce5dc] rounded text-[#15231f]"
-                  >
-                    {ALL_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <Modal open={open} onClose={() => setOpen(false)} title="Add Team Member">
-        <form onSubmit={handleAdd} className="space-y-4">
-          <Field label="Full Name" required><input className={inputCls} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Title"><input className={inputCls} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
-            <Field label="Department"><input className={inputCls} value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} /></Field>
+
+      {!emailProviderConfigured && (
+        <div className="flex items-start gap-3 p-4 rounded-[9px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230]">
+          <AlertTriangle className="w-4 h-4 text-[#806c42] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold text-[#15231f]">Automated email delivery is not configured yet</p>
+            <p className="leading-relaxed">
+              No server-side email provider (<span className="font-mono">RESEND_API_KEY</span>) is configured on this deployment. Invitations are securely stored with SHA-256 token hashes—after creating or resending an invitation, copy the one-time link to send to your team member manually. No emails are sent automatically.
+            </p>
           </div>
-          <Field label="Role">
-            <select className={selectCls} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as UserRole })}>
-              {ALL_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </Field>
-          <div className="flex justify-end gap-2.5">
-            <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
-            <PrimaryButton type="submit">Add Member</PrimaryButton>
+        </div>
+      )}
+
+      {/* Summary KPI strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {[
+          { label: 'Active Users', value: managedUsers.filter((m) => resolveAccountStatus(m) === 'Active').length, accent: '#174c3b' },
+          { label: 'Pending Invites', value: pendingInviteCount, accent: '#806c42' },
+          { label: 'Suspended / Revoked', value: managedUsers.filter((m) => ['Suspended', 'Revoked'].includes(resolveAccountStatus(m))).length, accent: '#9a3c35' },
+          { label: 'Legacy Review', value: legacyUsers.length, accent: '#466b74' },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="bg-white border border-[#dce5dc] rounded-[9px] p-4 border-t-2"
+            style={{ borderTopColor: item.accent }}
+          >
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#68766e]">
+              {item.label}
+            </p>
+            <p className="font-display text-2xl font-bold text-[#15231f] mt-1 tabular-nums">
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex items-center gap-1.5 border-b border-[#dfe6e1]">
+        {[
+          { id: 'users' as const, label: `Team Members (${managedUsers.length})` },
+          { id: 'invitations' as const, label: `Invitations (${invitations.length})` },
+          ...(legacyUsers.length > 0
+            ? [{ id: 'migration' as const, label: `Legacy Review (${legacyUsers.length})` }]
+            : []),
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+              activeTab === tab.id
+                ? 'border-[#174c3b] text-[#174c3b]'
+                : 'border-transparent text-[#53615a] hover:text-[#15231f]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Users Table */}
+      {activeTab === 'users' && (
+        <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+          <table className="w-full text-xs min-w-[820px]">
+            <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+              <tr>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Member</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Department</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Status</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Role</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Last Login</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Joined</th>
+                <th className="text-right font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#dfe6e1]">
+              {managedUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-[#68766e]">
+                    No active team members yet. Invite your first team member to grant access.
+                  </td>
+                </tr>
+              ) : (
+                managedUsers.map((m) => {
+                  const status = resolveAccountStatus(m);
+                  const isSelf = m.uid === currentUser.uid;
+                  return (
+                    <tr key={m.id} className="hover:bg-[#eef3ed]/60">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-[#15231f]">
+                          {m.fullName} {isSelf && <span className="text-[10px] font-bold text-[#174c3b] ml-1">(You)</span>}
+                        </p>
+                        <p className="text-[11px] text-[#68766e]">{m.emailNormalized || m.email || m.uid}</p>
+                      </td>
+                      <td className="px-3 py-3 text-[#53615a]">
+                        <p>{m.department || '—'}</p>
+                        {m.title && <p className="text-[11px] text-[#68766e]">{m.title}</p>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-flex px-2 py-0.5 rounded-[5px] border text-[10.5px] font-bold ${statusPillClasses(status)}`}>
+                          {status}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <select
+                          aria-label={`Role for ${m.fullName}`}
+                          value={m.role}
+                          disabled={isSelf}
+                          onChange={(e) => void updateTeamMemberRole(m.id, e.target.value as UserRole)}
+                          className="px-2 py-1 text-[11px] bg-[#fbfcfb] border border-[#d6e0d9] rounded-[6px] text-[#15231f] font-medium disabled:opacity-60"
+                        >
+                          {ALL_USER_ROLES.map((r) => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(m.lastLoginAt)}</td>
+                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">
+                        <p>{formatShortDate(m.acceptedAt || m.createdAt)}</p>
+                        {m.acceptedAt && <p className="text-[10px] text-[#68766e]">Accepted</p>}
+                      </td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                        {!isSelf && status === 'Active' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmAction({
+                                title: `Suspend ${m.fullName}?`,
+                                description: 'Suspended users immediately lose access to all CRM pages and Firestore data until reactivated.',
+                                confirmLabel: 'Suspend Account',
+                                tone: 'danger',
+                                onConfirm: () => suspendTeamMember(m.id),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#cbdce1] bg-[#edf3f5] text-[#466b74] text-[11px] font-semibold hover:bg-[#dce8ec] cursor-pointer"
+                          >
+                            <Ban className="w-3 h-3" />
+                            <span>Suspend</span>
+                          </button>
+                        )}
+                        {!isSelf && status === 'Suspended' && (
+                          <button
+                            type="button"
+                            onClick={() => void reactivateTeamMember(m.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#c9d8c7] bg-[#edf4e8] text-[#174c3b] text-[11px] font-semibold hover:bg-[#dbe8d6] cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Reactivate</span>
+                          </button>
+                        )}
+                        {!isSelf && status !== 'Revoked' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmAction({
+                                title: `Revoke access for ${m.fullName}?`,
+                                description: 'Revoking access permanently blocks this account from reading or modifying CRM data.',
+                                confirmLabel: 'Revoke Access',
+                                tone: 'danger',
+                                onConfirm: () => revokeTeamMember(m.id),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a3c35] text-[11px] font-semibold hover:bg-[#f5e1df] cursor-pointer"
+                          >
+                            <UserX className="w-3 h-3" />
+                            <span>Revoke</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Invitations Table */}
+      {activeTab === 'invitations' && (
+        <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+          <table className="w-full text-xs min-w-[860px]">
+            <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+              <tr>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Invitee</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Assigned Role</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Status</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Invited By</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Created</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Expires</th>
+                <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Accepted</th>
+                <th className="text-right font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#dfe6e1]">
+              {invitations.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-[#68766e]">
+                    No invitations created yet. Click <strong>Invite Member</strong> to issue a secure single-use invitation.
+                  </td>
+                </tr>
+              ) : (
+                invitations.map((inv) => {
+                  const effStatus = getEffectiveInvitationStatus(inv.status, inv.expiresAt);
+                  return (
+                    <tr key={inv.id} className="hover:bg-[#eef3ed]/60">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-[#15231f]">{inv.fullName}</p>
+                        <p className="text-[11px] text-[#68766e]">{inv.emailNormalized}</p>
+                      </td>
+                      <td className="px-3 py-3 text-[#344b39]">
+                        <p className="font-medium">{inv.role}</p>
+                        <p className="text-[11px] text-[#68766e]">{inv.department}</p>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-flex px-2 py-0.5 rounded-[5px] border text-[10.5px] font-bold ${statusPillClasses(effStatus)}`}>
+                          {effStatus}
+                        </span>
+                        {inv.emailDeliveryStatus === 'not_configured' && effStatus === 'Pending' && (
+                          <p className="text-[10px] text-[#806c42] mt-1">Manual link copy</p>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-[#53615a]">{inv.invitedByName}</td>
+                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(inv.createdAt)}</td>
+                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(inv.expiresAt)}</td>
+                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(inv.acceptedAt)}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                        {(effStatus === 'Pending' || effStatus === 'Expired') && (
+                          <button
+                            type="button"
+                            onClick={() => void handleResend(inv)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#c9d8c7] bg-[#edf4e8] text-[#174c3b] text-[11px] font-semibold hover:bg-[#dbe8d6] cursor-pointer"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>Resend</span>
+                          </button>
+                        )}
+                        {effStatus === 'Pending' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmAction({
+                                title: `Revoke invitation for ${inv.emailNormalized}?`,
+                                description: 'The invitation link will stop working immediately and cannot be accepted.',
+                                confirmLabel: 'Revoke Invitation',
+                                tone: 'danger',
+                                onConfirm: () => revokeInvitation(inv.id),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a3c35] text-[11px] font-semibold hover:bg-[#f5e1df] cursor-pointer"
+                          >
+                            <Ban className="w-3 h-3" />
+                            <span>Revoke</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Legacy Migration Review Table */}
+      {activeTab === 'migration' && (
+        <div className="space-y-3">
+          <div className="p-3.5 rounded-[9px] bg-[#edf3f5] border border-[#cbdce1] text-xs text-[#466b74]">
+            These existing account records do not have explicit invitation-only approval status. They are <strong>blocked from access</strong> until an administrator explicitly approves or revokes each account.
+          </div>
+          <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+                <tr>
+                  <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Account</th>
+                  <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Previous Role</th>
+                  <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Created</th>
+                  <th className="text-right font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Decision</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#dfe6e1]">
+                {legacyUsers.map((m) => (
+                  <tr key={m.id}>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#15231f]">{m.fullName}</p>
+                      <p className="text-[11px] text-[#68766e]">{m.emailNormalized || m.uid}</p>
+                    </td>
+                    <td className="px-3 py-3 text-[#344b39]">{m.role}</td>
+                    <td className="px-3 py-3 text-[#53615a]">{formatShortDate(m.createdAt)}</td>
+                    <td className="px-4 py-3 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => void approveLegacyMember(m.id, m.role)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#174c3b] text-white text-[11px] font-bold hover:bg-[#0f392b] cursor-pointer"
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>Approve &amp; Activate</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void revokeTeamMember(m.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a3c35] text-[11px] font-semibold cursor-pointer"
+                      >
+                        <span>Revoke</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Invite Member Modal */}
+      <Modal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        title="Invite Team Member"
+        subtitle="Generates a cryptographically secure, single-use invitation tied strictly to the invitee's verified Google email."
+      >
+        <form onSubmit={handleInviteSubmit} className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Full Name" required>
+              <input
+                required
+                className={inputCls}
+                placeholder="e.g. Ayesha Khan"
+                value={inviteForm.fullName}
+                onChange={(e) => setInviteForm({ ...inviteForm, fullName: e.target.value })}
+              />
+            </Field>
+            <Field label="Email Address" required>
+              <input
+                required
+                type="email"
+                className={inputCls}
+                placeholder="name@ranfurly.us"
+                value={inviteForm.email}
+                onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Assigned Role" required>
+              <select
+                className={selectCls}
+                value={inviteForm.role}
+                onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value as UserRole })}
+              >
+                {ALL_USER_ROLES.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Department" required>
+              <input
+                required
+                className={inputCls}
+                value={inviteForm.department}
+                onChange={(e) => setInviteForm({ ...inviteForm, department: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Field label="Job Title (Optional)">
+              <input
+                className={inputCls}
+                placeholder="e.g. Senior Solutions Architect"
+                value={inviteForm.title}
+                onChange={(e) => setInviteForm({ ...inviteForm, title: e.target.value })}
+              />
+            </Field>
+            <Field label="Invitation Expiry Date" required>
+              <input
+                required
+                type="date"
+                min={defaultExpiryDate(1)}
+                className={inputCls}
+                value={inviteForm.expiresAt}
+                onChange={(e) => setInviteForm({ ...inviteForm, expiresAt: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2.5 pt-2">
+            <SecondaryButton onClick={() => setInviteOpen(false)}>Cancel</SecondaryButton>
+            <PrimaryButton type="submit" disabled={submitting}>
+              <Mail className="w-3.5 h-3.5" />
+              <span>{submitting ? 'Generating...' : 'Create Secure Invitation'}</span>
+            </PrimaryButton>
           </div>
         </form>
       </Modal>
+
+      {/* One-Time Copyable Invitation Link Modal */}
+      <Modal
+        open={Boolean(issuedLink)}
+        onClose={() => setIssuedLink(null)}
+        title={issuedLink?.isResend ? 'Fresh Invitation Link Generated' : 'Invitation Created — Copy Link'}
+        subtitle="Raw invitation tokens are never stored in the database and cannot be viewed again after closing this window."
+      >
+        {issuedLink && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-[7px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230] leading-relaxed">
+              <strong>No email was sent.</strong> Automated email delivery is not configured on this server. Share this single-use link directly with <strong>{issuedLink.email}</strong>. It grants zero access unless they sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>.
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-[0.06em] text-[#53615a]">
+                Single-Use Invitation Link ({issuedLink.role})
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  readOnly
+                  value={issuedLink.url}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className={`${inputCls} font-mono text-[11px]`}
+                />
+                <PrimaryButton onClick={() => void handleCopyLink()}>
+                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </PrimaryButton>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <SecondaryButton onClick={() => setIssuedLink(null)}>Done</SecondaryButton>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Confirm Destructive Account/Invitation Action */}
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.description || ''}
+        confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
+        danger={confirmAction?.tone === 'danger'}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const action = confirmAction;
+          setConfirmAction(null);
+          if (action) void action.onConfirm();
+        }}
+      />
     </div>
   );
 }
 
 export function AdminRolesView() {
-  const permKeys = [
+  const { state, currentUser, updateRolePermission } = useCrm();
+  const isAdmin = currentUser.role === 'Administrator';
+
+  const permKeys: [keyof PermissionSet, string][] = [
     ['viewExecutiveDashboard', 'Exec Dashboard'],
     ['manageProspects', 'Prospects'],
     ['manageResearch', 'Research'],
@@ -111,44 +649,61 @@ export function AdminRolesView() {
     ['approveCommercial', 'Commercial Approval'],
     ['manageContracts', 'Contracts'],
     ['manageDelivery', 'Delivery'],
+    ['viewFinanceAnalytics', 'Finance Reports'],
     ['manageTeamAndConfig', 'System Admin'],
-  ] as const;
+  ];
 
   return (
     <div>
       <PageHeader
-        breadcrumb="Administration / Roles & Permissions"
+        eyebrow="Administration · Authorization"
         title="Roles & Permissions Matrix"
-        description="Enforces least-privilege authorization across commercial approvals, contracts, intelligence, and system administration."
+        description="Configure least-privilege access per role. Core collection authorization and Admin exclusivity are also enforced directly in Cloud Firestore security rules."
       />
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-x-auto">
+      <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
             <tr>
-              <th className="text-left font-medium px-4 py-2.5">Role</th>
+              <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Role</th>
               {permKeys.map(([, label]) => (
-                <th key={label} className="text-center font-medium px-3 py-2.5 whitespace-nowrap">{label}</th>
+                <th key={label} className="text-center font-bold uppercase tracking-[0.05em] text-[10px] px-2.5 py-2.5 whitespace-nowrap">
+                  {label}
+                </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#dce5dc]">
-            {ALL_ROLES.map((role) => (
-              <tr key={role} className="hover:bg-[#eef3ed]">
-                <td className="px-4 py-3 font-medium text-[#15231f] whitespace-nowrap">{role}</td>
-                {permKeys.map(([key]) => (
-                  <td key={key} className="px-3 py-3 text-center font-mono">
-                    {ROLE_PERMISSIONS[role][key] ? (
-                      <span className="text-[#174c3b]">Allow</span>
-                    ) : (
-                      <span className="text-[#88a98e]">—</span>
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
+          <tbody className="divide-y divide-[#dfe6e1]">
+            {ALL_USER_ROLES.map((role) => {
+              const resolved = resolveRolePermissions(role, state.rolePermissionOverrides);
+              return (
+                <tr key={role} className="hover:bg-[#eef3ed]/60">
+                  <td className="px-4 py-3 font-semibold text-[#15231f] whitespace-nowrap">{role}</td>
+                  {permKeys.map(([key, label]) => {
+                    const allowed = resolved[key];
+                    const locked =
+                      role === 'Administrator' || key === 'manageTeamAndConfig' || !isAdmin;
+                    return (
+                      <td key={key} className="px-2.5 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`${label} for ${role}`}
+                          checked={allowed}
+                          disabled={locked}
+                          onChange={(e) => void updateRolePermission(role, key, e.target.checked)}
+                          className="accent-[#174c3b] w-3.5 h-3.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        />
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+      <p className="text-[11px] text-[#68766e] mt-3">
+        System Admin permission is permanently locked to the Administrator role to prevent privilege escalation.
+      </p>
     </div>
   );
 }
@@ -160,19 +715,19 @@ export function AdminServicesView() {
   return (
     <div>
       <PageHeader
-        breadcrumb="Administration / Services & Categories"
+        eyebrow="Administration · Services"
         title="Services & Categories"
         description="RanFurly Systems’ three core engineering pillars mapped directly to opportunity qualification and analytics."
       />
       <div className="grid lg:grid-cols-3 gap-5">
         {state.serviceCategories.map((srv) => (
-          <div key={srv.id} className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-5 flex flex-col">
-            <h2 className="font-display text-sm font-semibold text-[#15231f]">{srv.pillar}</h2>
+          <div key={srv.id} className="border border-[#dce5dc] rounded-[9px] bg-white p-5 flex flex-col">
+            <h2 className="font-display text-sm font-bold text-[#15231f]">{srv.pillar}</h2>
             <p className="text-xs text-[#53615a] mt-1.5 leading-relaxed">{srv.description}</p>
-            <ul className="mt-4 space-y-1.5 text-xs text-[#344b39] border-t border-[#dce5dc] pt-4 flex-1">
+            <ul className="mt-4 space-y-1.5 text-xs text-[#344b39] border-t border-[#dfe6e1] pt-4 flex-1">
               {srv.offerings.map((o) => <li key={o}>• {o}</li>)}
             </ul>
-            <div className="mt-4 pt-3 border-t border-[#dce5dc] flex gap-2">
+            <div className="mt-4 pt-3 border-t border-[#dfe6e1] flex gap-2">
               <input
                 className={inputCls}
                 placeholder="Add offering..."
@@ -200,11 +755,11 @@ export function AdminPipelineView() {
   return (
     <div>
       <PageHeader
-        breadcrumb="Administration / Pipeline Configuration"
+        eyebrow="Administration · Pipeline"
         title="Pipeline Configuration"
         description="Configure entry/exit criteria, default win probabilities, and expected next actions for all 14 business development stages."
       />
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-x-auto">
+      <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
             <tr>
@@ -215,9 +770,9 @@ export function AdminPipelineView() {
               <th className="text-right font-medium px-4 py-2.5">Default Prob. %</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#dce5dc]">
+          <tbody className="divide-y divide-[#dfe6e1]">
             {state.pipelineConfig.map((s) => (
-              <tr key={s.stage} className="hover:bg-[#eef3ed]">
+              <tr key={s.stage} className="hover:bg-[#eef3ed]/60">
                 <td className="px-4 py-3 font-mono text-[#68766e]">{s.order}</td>
                 <td className="px-4 py-3 font-medium text-[#15231f] whitespace-nowrap">{s.stage}</td>
                 <td className="px-4 py-3 text-[#53615a]">
@@ -233,7 +788,7 @@ export function AdminPipelineView() {
                     aria-label={`Default probability for ${s.stage}`}
                     value={s.defaultProbability}
                     onChange={(e) => updatePipelineStageConfig(s.stage, { defaultProbability: Number(e.target.value) })}
-                    className="w-16 px-2 py-1 text-right font-mono text-xs bg-[#f5f7f5] border border-[#dce5dc] rounded text-[#15231f]"
+                    className="w-16 px-2 py-1 text-right font-mono text-xs bg-[#fbfcfb] border border-[#d6e0d9] rounded text-[#15231f]"
                   />
                 </td>
               </tr>
@@ -253,20 +808,20 @@ export function AdminTemplatesView() {
   return (
     <div>
       <PageHeader
-        breadcrumb="Administration / Document Templates"
+        eyebrow="Administration · Templates"
         title="Document & Outreach Templates"
         description="Standardized templates for LinkedIn requests, initial emails, follow-ups, discovery agendas, and proposal summaries."
         actions={<PrimaryButton onClick={() => setOpen(true)}><Plus className="w-3.5 h-3.5" /><span>New Template</span></PrimaryButton>}
       />
       <div className="grid md:grid-cols-2 gap-4">
         {state.templates.map((t) => (
-          <div key={t.id} className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-5 text-xs space-y-2">
+          <div key={t.id} className="border border-[#dce5dc] rounded-[9px] bg-white p-5 text-xs space-y-2">
             <div className="flex justify-between">
-              <h3 className="font-display text-sm font-semibold text-[#15231f]">{t.name}</h3>
+              <h3 className="font-display text-sm font-bold text-[#15231f]">{t.name}</h3>
               <span className="text-[#68766e] font-mono">{t.category}</span>
             </div>
             <p className="text-[#53615a]">Subject: {t.subject}</p>
-            <p className="text-[#344b39] whitespace-pre-line leading-relaxed pt-2 border-t border-[#dce5dc]">{t.body}</p>
+            <p className="text-[#344b39] whitespace-pre-line leading-relaxed pt-2 border-t border-[#dfe6e1]">{t.body}</p>
           </div>
         ))}
       </div>
@@ -301,11 +856,11 @@ export function AdminSettingsView() {
   return (
     <div>
       <PageHeader
-        breadcrumb="Administration / System Settings"
+        eyebrow="Administration · Settings"
         title="System Settings"
         description="Configure global company defaults, pipeline stall alert thresholds, and commercial approval policies."
       />
-      <div className="max-w-2xl border border-[#dce5dc] rounded-md bg-[#ffffff] p-6 space-y-5">
+      <div className="max-w-2xl border border-[#dce5dc] rounded-[9px] bg-white p-6 space-y-5">
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Company Name"><input className={inputCls} value={draft.companyName} onChange={(e) => setDraft({ ...draft, companyName: e.target.value })} /></Field>
           <Field label="Official Website"><input className={inputCls} value={draft.website} onChange={(e) => setDraft({ ...draft, website: e.target.value })} /></Field>
@@ -340,20 +895,43 @@ export function AdminSettingsView() {
 export function AdminAuditLogsView() {
   const { state } = useCrm();
   const [search, setSearch] = useState('');
-  const filtered = state.auditLogs.filter(
-    (l) =>
-      !search.trim() ||
-      l.action.toLowerCase().includes(search.toLowerCase()) ||
-      l.entityName.toLowerCase().includes(search.toLowerCase()) ||
-      l.actorName.toLowerCase().includes(search.toLowerCase())
-  );
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'security'>('all');
+
+  const SECURITY_ACTIONS = new Set([
+    'INVITATION_CREATED',
+    'INVITATION_SENT',
+    'INVITATION_RESENT',
+    'INVITATION_ACCEPTED',
+    'INVITATION_EXPIRED',
+    'INVITATION_REVOKED',
+    'USER_ACTIVATED',
+    'USER_SUSPENDED',
+    'USER_REACTIVATED',
+    'USER_REVOKED',
+    'ROLE_CHANGED',
+    'PERMISSIONS_UPDATED',
+    'MIGRATION_USER_APPROVED',
+    'UNAUTHORIZED_ACCESS_ATTEMPT',
+  ]);
+
+  const filtered = state.auditLogs.filter((l) => {
+    if (categoryFilter === 'security' && !SECURITY_ACTIONS.has(l.action)) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      l.action.toLowerCase().includes(q) ||
+      l.entityName.toLowerCase().includes(q) ||
+      l.actorName.toLowerCase().includes(q) ||
+      l.details.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div>
       <PageHeader
-        breadcrumb="Administration / Audit Logs"
+        eyebrow="Administration · Security & Audit"
         title="Audit Logs"
-        description="Immutable append-only history of record creations, stage transitions, proposal versions, and permission changes."
+        description="Immutable append-only history of invitations, role changes, access denials, stage transitions, and commercial approvals. Sensitive tokens are never logged."
         actions={
           <SecondaryButton
             onClick={() =>
@@ -371,36 +949,63 @@ export function AdminAuditLogsView() {
           </SecondaryButton>
         }
       />
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filter audit trail by actor, action, or entity..."
-          className="w-full max-w-md px-3 py-2 text-xs bg-[#ffffff] border border-[#dce5dc] rounded-md text-[#15231f]"
+          placeholder="Filter audit trail by actor, action, entity, or detail..."
+          className="w-full max-w-md px-3 py-2 text-xs bg-white border border-[#dce5dc] rounded-[7px] text-[#15231f]"
         />
+        <div className="inline-flex rounded-[7px] border border-[#dce5dc] bg-[#f3f5f1] p-0.5">
+          {[
+            { id: 'all' as const, label: 'All Events' },
+            { id: 'security' as const, label: 'Security & Access' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setCategoryFilter(opt.id)}
+              className={`px-3 py-1 text-[11px] font-semibold rounded-[5px] cursor-pointer ${
+                categoryFilter === opt.id ? 'bg-white text-[#174c3b] shadow-xs' : 'text-[#53615a]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-x-auto">
+      <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
             <tr>
-              <th className="text-left font-medium px-4 py-2.5">Date</th>
-              <th className="text-left font-medium px-4 py-2.5">Actor</th>
-              <th className="text-left font-medium px-4 py-2.5">Action</th>
-              <th className="text-left font-medium px-4 py-2.5">Entity</th>
-              <th className="text-left font-medium px-4 py-2.5">Details</th>
+              <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Date</th>
+              <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Actor</th>
+              <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Action</th>
+              <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Entity</th>
+              <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Details</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#dce5dc]">
-            {filtered.map((l) => (
-              <tr key={l.id} className="hover:bg-[#eef3ed]">
-                <td className="px-4 py-2.5 font-mono text-[#68766e] whitespace-nowrap">{formatShortDate(l.createdAt)}</td>
-                <td className="px-4 py-2.5 text-[#15231f] whitespace-nowrap">{l.actorName}</td>
-                <td className="px-4 py-2.5 text-[#174c3b] whitespace-nowrap">{l.action}</td>
-                <td className="px-4 py-2.5 text-[#344b39]">{l.entityName}</td>
-                <td className="px-4 py-2.5 text-[#53615a]">{l.details}</td>
+          <tbody className="divide-y divide-[#dfe6e1]">
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-[#68766e]">
+                  No audit events match the current filter.
+                </td>
               </tr>
-            ))}
+            ) : (
+              filtered.map((l) => (
+                <tr key={l.id} className="hover:bg-[#eef3ed]/60">
+                  <td className="px-4 py-2.5 font-mono text-[#68766e] whitespace-nowrap">{formatShortDate(l.createdAt)}</td>
+                  <td className="px-4 py-2.5 text-[#15231f] whitespace-nowrap font-medium">{l.actorName}</td>
+                  <td className={`px-4 py-2.5 whitespace-nowrap font-semibold ${l.action === 'UNAUTHORIZED_ACCESS_ATTEMPT' || l.action.includes('REVOKED') || l.action.includes('SUSPENDED') ? 'text-[#9a3c35]' : 'text-[#174c3b]'}`}>
+                    {l.action}
+                  </td>
+                  <td className="px-4 py-2.5 text-[#344b39]">{l.entityName}</td>
+                  <td className="px-4 py-2.5 text-[#53615a]">{l.details}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

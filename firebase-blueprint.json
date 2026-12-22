@@ -2,22 +2,64 @@
   "entities": {
     "TeamMember": {
       "title": "Team Member",
-      "description": "Internal RanFurly Systems workspace member profile and RBAC role.",
+      "description": "Internal RanFurly Systems workspace member profile, lifecycle status, and RBAC role.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "emailNormalized": { "type": "string", "maxLength": 160 },
         "fullName": { "type": "string", "maxLength": 120 },
         "title": { "type": "string", "maxLength": 120 },
         "department": { "type": "string", "maxLength": 80 },
+        "initials": { "type": "string", "maxLength": 4 },
         "role": {
           "type": "string",
           "enum": ["Administrator", "Management", "Business Development Manager", "Research Analyst", "Business Development Executive", "Technical Lead", "Project Manager", "Finance"]
         },
+        "status": {
+          "type": "string",
+          "enum": ["Invited", "Active", "Suspended", "Revoked"]
+        },
         "active": { "type": "boolean" },
+        "invitedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitationHash": { "type": "string", "maxLength": 128, "pattern": "^[a-f0-9]{64}$" },
+        "acceptedAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "suspendedAt": { "type": "string", "format": "date-time" },
+        "revokedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "fullName", "role", "active", "createdAt", "updatedAt"]
+      "required": ["uid", "emailNormalized", "fullName", "role", "status", "active", "createdAt", "updatedAt"]
+    },
+    "Invitation": {
+      "title": "Team Invitation",
+      "description": "Single-use, time-limited, SHA-256-hashed invitation record for strict onboarding.",
+      "type": "object",
+      "properties": {
+        "tokenHash": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "emailNormalized": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "role": {
+          "type": "string",
+          "enum": ["Administrator", "Management", "Business Development Manager", "Research Analyst", "Business Development Executive", "Technical Lead", "Project Manager", "Finance"]
+        },
+        "department": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Pending", "Accepted", "Expired", "Revoked"] },
+        "invitedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invitedByName": { "type": "string", "maxLength": 120 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "acceptedAt": { "type": "string", "format": "date-time" },
+        "acceptedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "revokedAt": { "type": "string", "format": "date-time" },
+        "revokedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resentCount": { "type": "number" },
+        "lastSentAt": { "type": "string", "format": "date-time" },
+        "emailDeliveryStatus": { "type": "string", "enum": ["not_configured", "sent", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tokenHash", "fullName", "emailNormalized", "role", "department", "status", "invitedBy", "invitedByName", "expiresAt", "createdAt", "updatedAt"]
     },
     "UserPrivateInfo": {
       "title": "User Private Info",
@@ -292,7 +334,8 @@
     }
   },
   "firestore": {
-    "/team_members/{memberId}": { "schema": { "$ref": "#/entities/TeamMember" }, "description": "Workspace member directory and RBAC role assignments." },
+    "/invitations/{tokenHash}": { "schema": { "$ref": "#/entities/Invitation" }, "description": "SHA-256-hashed single-use invitations; raw tokens are never stored." },
+    "/team_members/{memberId}": { "schema": { "$ref": "#/entities/TeamMember" }, "description": "Workspace member directory, account status, and RBAC role assignments." },
     "/users/{userId}/private/info": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Private PII isolated per user." },
     "/companies/{companyId}": { "schema": { "$ref": "#/entities/Company" }, "description": "Prospect and client organizations." },
     "/contacts/{contactId}": { "schema": { "$ref": "#/entities/Contact" }, "description": "Contacts and stakeholders." },

@@ -49,7 +49,6 @@ import {
   X,
   LogOut,
   Database,
-  RotateCcw,
   Plus,
   ChevronDown,
   ChevronRight,
@@ -59,6 +58,7 @@ import {
 import type { NavRouteId } from '../types/crm';
 import { useCrm } from '../store/crm-context';
 import { computeManagementAlerts } from '../lib/crm-logic';
+import { canAccessRoute } from '../lib/security-auth';
 import { Modal } from './ui/Primitives';
 import { Breadcrumbs, DesignSystemModal, RanFurlyLogo, UserAvatar } from './ui/DesignSystem';
 import { QuickCreateDrawer, type QuickCreateKind } from './QuickCreateDrawer';
@@ -145,7 +145,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: 'admin',
     title: 'Administration',
     items: [
-      { id: 'admin-team', label: 'Team Members', icon: Users },
+      { id: 'admin-team', label: 'Team Management', icon: Users },
       { id: 'admin-roles', label: 'Roles & Permissions', icon: Shield },
       { id: 'admin-services', label: 'Services & Categories', icon: Layers },
       { id: 'admin-pipeline', label: 'Pipeline Configuration', icon: GitBranch },
@@ -191,15 +191,19 @@ export function Shell({
   const {
     state,
     currentUser,
-    mode,
-    switchPreviewUser,
-    signInGoogle,
+    permissions,
     signOutWorkspace,
     syncSeedToFirestore,
-    resetPreviewData,
     toast,
     clearToast,
   } = useCrm();
+
+  const visibleNavGroups = useMemo(() => {
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => canAccessRoute(currentUser.role, item.id, permissions)),
+    })).filter((group) => group.items.length > 0);
+  }, [currentUser.role, permissions]);
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -500,7 +504,7 @@ export function Shell({
 
         {/* Nav groups */}
         <nav className="flex-1 overflow-y-auto py-3 px-2.5 space-y-3" aria-label="Main navigation">
-          {NAV_GROUPS.map((group) => {
+          {visibleNavGroups.map((group) => {
             const isOpen = isNarrow ? true : Boolean(openGroups[group.id]);
             const hasActiveChild = group.items.some((i) => i.id === route);
             return (
@@ -793,30 +797,12 @@ export function Shell({
                   <div className="px-4 py-3 border-b border-[#dfe6e1] bg-[#fbfcfb]">
                     <p className="text-xs font-bold text-[#15231f]">{currentUser.fullName}</p>
                     <p className="text-[11px] font-medium text-[#53615a] mt-0.5">{currentUser.role}</p>
-                    <p className="text-[11px] text-[#68766e] mt-1">
-                      {mode === 'firebase' ? 'Connected to Cloud Firestore' : 'Interactive Preview (local browser storage)'}
+                    {currentUser.email && (
+                      <p className="text-[11px] text-[#68766e] mt-1 truncate">{currentUser.email}</p>
+                    )}
+                    <p className="text-[10px] font-semibold text-[#174c3b] mt-1.5">
+                      Verified invitation-only session
                     </p>
-                  </div>
-
-                  <div className="p-3 border-b border-[#dfe6e1]">
-                    <label className="block text-[11px] font-semibold text-[#53615a] mb-1.5">
-                      Switch active role perspective
-                    </label>
-                    <select
-                      aria-label="Switch active role perspective"
-                      value={currentUser.id}
-                      onChange={(e) => {
-                        switchPreviewUser(e.target.value);
-                        setProfileOpen(false);
-                      }}
-                      className="w-full px-2.5 py-1.5 text-xs bg-[#fbfcfb] border border-[#d6e0d9] rounded-[7px] text-[#15231f] font-medium"
-                    >
-                      {state.teamMembers.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.fullName} — {m.role}
-                        </option>
-                      ))}
-                    </select>
                   </div>
 
                   <div className="p-1.5 space-y-0.5">
@@ -831,7 +817,7 @@ export function Shell({
                       <Palette className="w-3.5 h-3.5 text-[#174c3b]" />
                       <span>View Design System</span>
                     </button>
-                    {mode === 'firebase' ? (
+                    {currentUser.role === 'Administrator' && (
                       <button
                         type="button"
                         onClick={() => {
@@ -843,31 +829,6 @@ export function Shell({
                         <Database className="w-3.5 h-3.5 text-[#174c3b]" />
                         <span>Initialize Firestore Sample Data</span>
                       </button>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            void signInGoogle();
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-semibold text-[#174c3b] hover:bg-[#eef3ed] rounded-[7px] cursor-pointer"
-                        >
-                          <Database className="w-3.5 h-3.5" />
-                          <span>Sign in with Google to sync</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setProfileOpen(false);
-                            resetPreviewData();
-                          }}
-                          className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium text-[#53615a] hover:bg-[#f3f5f1] hover:text-[#15231f] rounded-[7px] cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Reset Preview Dataset</span>
-                        </button>
-                      </>
                     )}
                     <button
                       type="button"

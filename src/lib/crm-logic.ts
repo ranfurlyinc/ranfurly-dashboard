@@ -376,7 +376,7 @@ export function computeManagementAlerts(state: CrmState, now = new Date()): Mana
         id: `overdue-${task.id}`,
         severity: 'High',
         category: task.isFollowUp ? 'Overdue Follow-up' : 'Overdue Task',
-        message: `${task.title} was due ${task.dueDate.slice(0, 10)}.`,
+        message: `${task.title} was due ${formatShortDate(task.dueDate)}.`,
         entityType: 'task',
         entityId: task.id,
       });
@@ -415,10 +415,39 @@ export function formatCompactCurrency(value: number): string {
   return `$${Math.round(value)}`;
 }
 
-export function formatShortDate(iso: string | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+export function formatShortDate(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  let d: Date;
+  if (value instanceof Date) {
+    d = value;
+  } else if (typeof value === 'string' || typeof value === 'number') {
+    d = new Date(value);
+  } else if (typeof value === 'object') {
+    if ('toDate' in value && typeof (value as { toDate: unknown }).toDate === 'function') {
+      d = (value as { toDate: () => Date }).toDate();
+    } else if ('seconds' in value && typeof (value as { seconds: unknown }).seconds === 'number') {
+      const secs = (value as { seconds: number }).seconds;
+      const nanos =
+        'nanoseconds' in value && typeof (value as { nanoseconds: unknown }).nanoseconds === 'number'
+          ? (value as { nanoseconds: number }).nanoseconds
+          : 0;
+      d = new Date(secs * 1000 + Math.floor(nanos / 1_000_000));
+    } else if ('_seconds' in value && typeof (value as { _seconds: unknown })._seconds === 'number') {
+      const secs = (value as { _seconds: number })._seconds;
+      const nanos =
+        '_nanoseconds' in value && typeof (value as { _nanoseconds: unknown })._nanoseconds === 'number'
+          ? (value as { _nanoseconds: number })._nanoseconds
+          : 0;
+      d = new Date(secs * 1000 + Math.floor(nanos / 1_000_000));
+    } else {
+      return '—';
+    }
+  } else {
+    return '—';
+  }
+  if (Number.isNaN(d.getTime())) {
+    return typeof value === 'string' ? value.slice(0, 10) : '—';
+  }
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 

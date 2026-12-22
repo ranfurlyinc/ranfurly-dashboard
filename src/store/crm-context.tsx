@@ -149,11 +149,54 @@ function makeId(prefix: string): string {
 function toIsoString(val: unknown, fallback = ''): string {
   if (!val) return fallback;
   if (typeof val === 'string') return val;
+  if (val instanceof Date) return Number.isNaN(val.getTime()) ? fallback : val.toISOString();
+  if (typeof val === 'number') {
+    const d = new Date(val);
+    return Number.isNaN(d.getTime()) ? fallback : d.toISOString();
+  }
   if (val instanceof Timestamp) return val.toDate().toISOString();
-  if (typeof val === 'object' && val !== null && 'toDate' in val && typeof (val as { toDate: unknown }).toDate === 'function') {
-    return (val as { toDate: () => Date }).toDate().toISOString();
+  if (typeof val === 'object' && val !== null) {
+    if ('toDate' in val && typeof (val as { toDate: unknown }).toDate === 'function') {
+      const d = (val as { toDate: () => Date }).toDate();
+      return d instanceof Date && !Number.isNaN(d.getTime()) ? d.toISOString() : fallback;
+    }
+    if ('seconds' in val && typeof (val as { seconds: unknown }).seconds === 'number') {
+      const secs = (val as { seconds: number }).seconds;
+      const nanos =
+        'nanoseconds' in val && typeof (val as { nanoseconds: unknown }).nanoseconds === 'number'
+          ? (val as { nanoseconds: number }).nanoseconds
+          : 0;
+      return new Date(secs * 1000 + Math.floor(nanos / 1_000_000)).toISOString();
+    }
   }
   return fallback;
+}
+
+function normalizeFirestoreValue(val: unknown): unknown {
+  if (val === null || val === undefined) return val;
+  if (typeof val !== 'object') return val;
+  if (
+    val instanceof Timestamp ||
+    val instanceof Date ||
+    ('toDate' in val && typeof (val as { toDate: unknown }).toDate === 'function') ||
+    (Object.keys(val).every((k) => k === 'seconds' || k === 'nanoseconds' || k === '_seconds' || k === '_nanoseconds') &&
+      ('seconds' in val || '_seconds' in val))
+  ) {
+    if ('_seconds' in val && typeof (val as { _seconds: unknown })._seconds === 'number') {
+      const s = (val as { _seconds: number })._seconds;
+      const n = '_nanoseconds' in val && typeof (val as { _nanoseconds: unknown })._nanoseconds === 'number'
+        ? (val as { _nanoseconds: number })._nanoseconds
+        : 0;
+      return new Date(s * 1000 + Math.floor(n / 1_000_000)).toISOString();
+    }
+    return toIsoString(val, '');
+  }
+  if (Array.isArray(val)) return val.map(normalizeFirestoreValue);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+    out[k] = normalizeFirestoreValue(v);
+  }
+  return out;
 }
 
 function initialsOf(name: string): string {
@@ -460,7 +503,10 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
       const safeGetDocs = async (q: ReturnType<typeof query>): Promise<Record<string, unknown>[]> => {
         try {
           const snap = await getDocs(q);
-          return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }));
+          return snap.docs.map((d) => {
+            const normalized = normalizeFirestoreValue(d.data() as Record<string, unknown>) as Record<string, unknown>;
+            return { id: d.id, ...normalized };
+          });
         } catch {
           return [];
         }

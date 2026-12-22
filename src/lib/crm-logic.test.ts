@@ -10,6 +10,7 @@ import {
   computePeriodComparisons,
   computePipelineBreakdown,
   findDuplicateCompanies,
+  formatShortDate,
   getReportingPeriodLabel,
   getTimeGreeting,
   normalizeCompanyName,
@@ -133,4 +134,15 @@ test('computeExecutiveTimeline merges and sorts events newest-first', () => {
   for (let i = 1; i < timeline.length; i++) {
     assert.ok(new Date(timeline[i - 1].timestamp).getTime() >= new Date(timeline[i].timestamp).getTime());
   }
+});
+
+test('formatShortDate safely handles Firestore Timestamp-like objects without throwing', () => {
+  assert.equal(formatShortDate(undefined), '—');
+  assert.equal(formatShortDate(null), '—');
+  assert.equal(formatShortDate(''), '—');
+  assert.equal(formatShortDate('2026-12-21T12:00:00.000Z'), 'Dec 21, 2026');
+  assert.equal(formatShortDate('not-a-date-extra'), 'not-a-date');
+  assert.equal(formatShortDate({ toDate: () => new Date('2026-12-21T12:00:00.000Z') }), 'Dec 21, 2026');
+  assert.equal(formatShortDate({ seconds: Math.floor(Date.parse('2026-12-21T12:00:00.000Z') / 1000), nanoseconds: 0 }), 'Dec 21, 2026');
+  assert.equal(formatShortDate({ unexpected: true }), '—');
 });

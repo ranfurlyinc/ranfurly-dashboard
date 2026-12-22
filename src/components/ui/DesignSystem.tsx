@@ -95,7 +95,9 @@ export function UserAvatar({
   name?: string;
   size?: 'xs' | 'sm' | 'md';
 }) {
-  const hash = (name || initials)
+  const safeInitials = typeof initials === 'string' && initials.trim() ? initials.trim() : 'RF';
+  const hashSource = typeof name === 'string' && name.trim() ? name.trim() : safeInitials;
+  const hash = hashSource
     .split('')
     .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
   const tone = AVATAR_TONES[hash % AVATAR_TONES.length];
@@ -107,10 +109,10 @@ export function UserAvatar({
         : 'w-6 h-6 text-[10px]';
   return (
     <span
-      title={name}
+      title={typeof name === 'string' ? name : undefined}
       className={`inline-flex items-center justify-center rounded-[7px] border font-bold shrink-0 select-none ${dims} ${tone}`}
     >
-      {initials.slice(0, 2).toUpperCase()}
+      {safeInitials.slice(0, 2).toUpperCase()}
     </span>
   );
 }

@@ -81,15 +81,27 @@ export function validateSenderAddress(raw: unknown): string | null {
   return isValidEmailAddress(trimmed) ? trimmed : null;
 }
 
+function stripSurroundingQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 export function getEmailProviderConfig(
   env: Record<string, string | undefined>
 ): EmailProviderConfig {
-  const rawKey = (env.RESEND_API_KEY || '').trim();
+  const rawKey = stripSurroundingQuotes(env.RESEND_API_KEY || '');
   const isRealKey =
     rawKey.length >= 10 &&
     !PLACEHOLDER_KEYS.has(rawKey.toUpperCase()) &&
     !/\s/.test(rawKey);
-  const validatedFrom = validateSenderAddress(env.INVITE_EMAIL_FROM);
+  const validatedFrom = validateSenderAddress(stripSurroundingQuotes(env.INVITE_EMAIL_FROM || ''));
   return {
     configured: isRealKey,
     provider: isRealKey ? 'resend' : null,
@@ -505,8 +517,11 @@ export async function sendViaResend(
           : typeof data?.error?.message === 'string'
           ? data.error.message
           : `Email provider rejected request (HTTP ${resp.status}).`;
-      // Strip any accidental key-like fragments before surfacing
-      const sanitizedMsg = providerMsg.replace(/re_[A-Za-z0-9_-]{8,}/g, '[redacted]').slice(0, 240);
+      const baseMsg = providerMsg.replace(/re_[A-Za-z0-9_-]{8,}/g, '[redacted]').slice(0, 180);
+      const sanitizedMsg =
+        resp.status === 401
+          ? `${baseMsg}. Ensure RESEND_API_KEY is an active Resend key starting with "re_" (with Sending access and no quotes/spaces), then redeploy or restart.`
+          : baseMsg;
       return {
         ok: false,
         status: 'failed',

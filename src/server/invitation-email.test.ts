@@ -41,6 +41,15 @@ test('getEmailProviderConfig ignores empty and placeholder API keys', () => {
   assert.equal(configured.provider, 'resend');
   assert.equal(configured.fromConfigured, true);
   assert.equal(configured.fromAddress, 'RanFurly CRM <noreply@ranfurly.us>');
+
+  const quoted = getEmailProviderConfig({
+    RESEND_API_KEY: '"re_test_quoted_1234567890"',
+    INVITE_EMAIL_FROM: "'RanFurly CRM <noreply@ranfurly.us>'",
+  });
+  assert.equal(quoted.configured, true);
+  assert.equal(quoted.apiKey, 're_test_quoted_1234567890');
+  assert.equal(quoted.fromConfigured, true);
+  assert.equal(quoted.fromAddress, 'RanFurly CRM <noreply@ranfurly.us>');
 });
 
 test('validateSenderAddress rejects header injection and malformed addresses', () => {

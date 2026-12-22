@@ -97,6 +97,8 @@ export interface IssuedInvitationResult {
   invitation: InvitationRecord;
   inviteLink: string;
   emailConfigured: boolean;
+  emailStatus: 'sent' | 'failed' | 'not_configured';
+  emailError?: string;
 }
 
 const DEFAULT_PIPELINE_SETTINGS = {
@@ -176,6 +178,8 @@ interface CrmContextValue {
   denialMessage: string | null;
   deniedEmail: string | null;
   emailProviderConfigured: boolean;
+  emailProviderStatus: 'checking' | 'configured' | 'not_configured';
+  refreshEmailProviderStatus: () => Promise<void>;
   toast: { message: string; tone: 'success' | 'info' | 'error' } | null;
   clearToast: () => void;
   showToast: (message: string, tone?: 'success' | 'info' | 'error') => void;
@@ -347,8 +351,10 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
   );
   const profileUnsubRef = useRef<(() => void) | null>(null);
 
-  // No server-side email API key is configured in this deployment
-  const emailProviderConfigured = false;
+  const [emailProviderStatus, setEmailProviderStatus] = useState<
+    'checking' | 'configured' | 'not_configured'
+  >('not_configured');
+  const emailProviderConfigured = emailProviderStatus === 'configured';
 
   const showToast = useCallback((message: string, tone: 'success' | 'info' | 'error' = 'success') => {
     setToast({ message, tone });
@@ -1053,6 +1059,88 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     await loadAuthorizedWorkspace(firebaseUser, currentUser);
   }, [mode, firebaseUser, currentUser, loadAuthorizedWorkspace]);
 
+  const refreshEmailProviderStatus = useCallback(async () => {
+    if (mode !== 'authorized' || !firebaseUser || currentUser.role !== 'Administrator') {
+      setEmailProviderStatus('not_configured');
+      return;
+    }
+    setEmailProviderStatus('checking');
+    try {
+      const idToken = await firebaseUser.getIdToken();
+      const resp = await fetch('/api/email-status', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
+      if (!resp.ok) {
+        setEmailProviderStatus('not_configured');
+        return;
+      }
+      const data = (await resp.json()) as { configured?: boolean };
+      setEmailProviderStatus(data.configured ? 'configured' : 'not_configured');
+    } catch {
+      setEmailProviderStatus('not_configured');
+    }
+  }, [mode, firebaseUser, currentUser.role]);
+
+  useEffect(() => {
+    if (mode === 'authorized' && firebaseUser && currentUser.role === 'Administrator') {
+      void refreshEmailProviderStatus();
+    } else {
+      setEmailProviderStatus('not_configured');
+    }
+  }, [mode, firebaseUser, currentUser.role, refreshEmailProviderStatus]);
+
+  const dispatchInvitationEmail = useCallback(
+    async (params: {
+      rawToken: string;
+      tokenHash: string;
+      recipientEmail: string;
+      recipientName: string;
+      role: UserRole;
+      department: string;
+    }): Promise<{ status: 'sent' | 'failed' | 'not_configured'; error?: string }> => {
+      if (!firebaseUser) {
+        return { status: 'not_configured' };
+      }
+      try {
+        const idToken = await firebaseUser.getIdToken();
+        const resp = await fetch('/api/send-invitation-email', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(params),
+        });
+        const data = (await resp.json().catch(() => ({}))) as {
+          ok?: boolean;
+          status?: 'sent' | 'failed' | 'not_configured';
+          error?: string;
+        };
+        if (resp.ok && data.ok && data.status === 'sent') {
+          setEmailProviderStatus('configured');
+          return { status: 'sent' };
+        }
+        if (resp.status === 503 || data.status === 'not_configured') {
+          setEmailProviderStatus('not_configured');
+          return { status: 'not_configured', error: data.error };
+        }
+        return {
+          status: 'failed',
+          error: data.error || `Email delivery failed (HTTP ${resp.status}).`,
+        };
+      } catch {
+        return {
+          status: 'failed',
+          error: 'Could not reach the email delivery endpoint. Share the link manually.',
+        };
+      }
+    },
+    [firebaseUser]
+  );
+
   // ---- Administrator Invitation & Lifecycle Management ----
   const createInvitation = useCallback(
     async (input: CreateInvitationInput): Promise<IssuedInvitationResult> => {
@@ -1098,6 +1186,23 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
 
       await setDoc(doc(db, 'invitations', tokenHash), payload);
 
+      const emailResult = await dispatchInvitationEmail({
+        rawToken,
+        tokenHash,
+        recipientEmail: emailNormalized,
+        recipientName: fullName,
+        role: input.role,
+        department,
+      });
+
+      if (emailResult.status !== 'not_configured') {
+        await updateDoc(doc(db, 'invitations', tokenHash), {
+          emailDeliveryStatus: emailResult.status,
+          lastSentAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+
       const invitation: InvitationRecord = {
         id: tokenHash,
         tokenHash,
@@ -1112,7 +1217,7 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         expiresAt: expDate.toISOString(),
         resentCount: 0,
         lastSentAt: nowIso,
-        emailDeliveryStatus: 'not_configured',
+        emailDeliveryStatus: emailResult.status,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -1122,6 +1227,13 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         invitations: [invitation, ...(prev.invitations || [])],
       }));
 
+      const deliveryDetail =
+        emailResult.status === 'sent'
+          ? 'Invitation email sent automatically via Resend.'
+          : emailResult.status === 'failed'
+          ? `Automated email failed (${emailResult.error || 'unknown error'}); manual link copy required.`
+          : 'Email provider not configured; manual link copy required.';
+
       await writeSecurityAuditLog({
         actorId: firebaseUser.uid,
         actorName: currentUser.fullName,
@@ -1129,15 +1241,27 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         entityType: 'Invitation',
         entityId: tokenHash,
         entityName: emailNormalized,
-        details: `Created ${input.role} invitation expiring ${expDate.toISOString().slice(0, 10)}. Email provider not configured; manual link copy required.`,
+        details: `Created ${input.role} invitation expiring ${expDate.toISOString().slice(0, 10)}. ${deliveryDetail}`,
         rawTokenToRedact: rawToken,
       });
 
       const inviteLink = buildInvitationLink(rawToken, window.location.origin);
-      showToast('Invitation created. Copy the secure link to share with the invitee.');
-      return { invitation, inviteLink, emailConfigured: false };
+      if (emailResult.status === 'sent') {
+        showToast(`Invitation email sent to ${emailNormalized}.`);
+      } else if (emailResult.status === 'failed') {
+        showToast('Invitation saved, but email delivery failed. Copy the link manually.', 'error');
+      } else {
+        showToast('Invitation created. Copy the secure link to share with the invitee.');
+      }
+      return {
+        invitation,
+        inviteLink,
+        emailConfigured: emailResult.status !== 'not_configured',
+        emailStatus: emailResult.status,
+        emailError: emailResult.error,
+      };
     },
-    [firebaseUser, currentUser, writeSecurityAuditLog, showToast]
+    [firebaseUser, currentUser, dispatchInvitationEmail, writeSecurityAuditLog, showToast]
   );
 
   const resendInvitation = useCallback(
@@ -1191,6 +1315,23 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
       });
       await batch.commit();
 
+      const emailResult = await dispatchInvitationEmail({
+        rawToken,
+        tokenHash: newHash,
+        recipientEmail: existing.emailNormalized,
+        recipientName: existing.fullName,
+        role: existing.role,
+        department: existing.department,
+      });
+
+      if (emailResult.status !== 'not_configured') {
+        await updateDoc(doc(db, 'invitations', newHash), {
+          emailDeliveryStatus: emailResult.status,
+          lastSentAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+
       const freshInvite: InvitationRecord = {
         ...existing,
         id: newHash,
@@ -1201,7 +1342,7 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         lastSentAt: nowIso,
         revokedAt: undefined,
         revokedBy: undefined,
-        emailDeliveryStatus: 'not_configured',
+        emailDeliveryStatus: emailResult.status,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -1216,6 +1357,13 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         ],
       }));
 
+      const deliveryDetail =
+        emailResult.status === 'sent'
+          ? 'Fresh invitation email sent automatically via Resend.'
+          : emailResult.status === 'failed'
+          ? `Automated email failed (${emailResult.error || 'unknown error'}); manual link copy required.`
+          : 'Email provider not configured.';
+
       await writeSecurityAuditLog({
         actorId: firebaseUser.uid,
         actorName: currentUser.fullName,
@@ -1223,15 +1371,27 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
         entityType: 'Invitation',
         entityId: newHash,
         entityName: existing.emailNormalized,
-        details: `Rotated token and issued fresh link (resend #${nextCount}). Email provider not configured.`,
+        details: `Rotated token and issued fresh link (resend #${nextCount}). ${deliveryDetail}`,
         rawTokenToRedact: rawToken,
       });
 
       const inviteLink = buildInvitationLink(rawToken, window.location.origin);
-      showToast('Previous token revoked and new invitation link generated.');
-      return { invitation: freshInvite, inviteLink, emailConfigured: false };
+      if (emailResult.status === 'sent') {
+        showToast(`Fresh invitation email sent to ${existing.emailNormalized}.`);
+      } else if (emailResult.status === 'failed') {
+        showToast('Token rotated, but email delivery failed. Copy the link manually.', 'error');
+      } else {
+        showToast('Previous token revoked and new invitation link generated.');
+      }
+      return {
+        invitation: freshInvite,
+        inviteLink,
+        emailConfigured: emailResult.status !== 'not_configured',
+        emailStatus: emailResult.status,
+        emailError: emailResult.error,
+      };
     },
-    [firebaseUser, currentUser, state.invitations, writeSecurityAuditLog, showToast]
+    [firebaseUser, currentUser, state.invitations, dispatchInvitationEmail, writeSecurityAuditLog, showToast]
   );
 
   const revokeInvitation = useCallback(
@@ -2341,6 +2501,8 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     denialMessage,
     deniedEmail,
     emailProviderConfigured,
+    emailProviderStatus,
+    refreshEmailProviderStatus,
     toast,
     clearToast,
     showToast,

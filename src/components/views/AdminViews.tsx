@@ -62,6 +62,8 @@ export function AdminTeamView() {
     state,
     currentUser,
     emailProviderConfigured,
+    emailProviderStatus,
+    refreshEmailProviderStatus,
     createInvitation,
     resendInvitation,
     revokeInvitation,
@@ -90,6 +92,8 @@ export function AdminTeamView() {
     expiresAt: string;
     url: string;
     isResend: boolean;
+    emailStatus: 'sent' | 'failed' | 'not_configured';
+    emailError?: string;
   } | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
@@ -129,6 +133,8 @@ export function AdminTeamView() {
         expiresAt: result.invitation.expiresAt,
         url: result.inviteLink,
         isResend: false,
+        emailStatus: result.emailStatus,
+        emailError: result.emailError,
       });
       setCopied(false);
       setActiveTab('invitations');
@@ -156,6 +162,8 @@ export function AdminTeamView() {
         expiresAt: result.invitation.expiresAt,
         url: result.inviteLink,
         isResend: true,
+        emailStatus: result.emailStatus,
+        emailError: result.emailError,
       });
       setCopied(false);
     } catch (err) {
@@ -188,15 +196,47 @@ export function AdminTeamView() {
         }
       />
 
-      {!emailProviderConfigured && (
-        <div className="flex items-start gap-3 p-4 rounded-[9px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230]">
-          <AlertTriangle className="w-4 h-4 text-[#806c42] shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <p className="font-bold text-[#15231f]">Automated email delivery is not configured yet</p>
-            <p className="leading-relaxed">
-              No server-side email provider (<span className="font-mono">RESEND_API_KEY</span>) is configured on this deployment. Invitations are securely stored with SHA-256 token hashes—after creating or resending an invitation, copy the one-time link to send to your team member manually. No emails are sent automatically.
-            </p>
+      {emailProviderStatus === 'configured' ? (
+        <div className="flex items-start justify-between gap-3 p-4 rounded-[9px] bg-[#edf4e8] border border-[#c9d8c7] text-xs text-[#2b4d37]">
+          <div className="flex items-start gap-3">
+            <Check className="w-4 h-4 text-[#174c3b] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold text-[#15231f]">Automated email delivery is active</p>
+              <p className="leading-relaxed">
+                Invitation emails are sent automatically through the server-side Resend endpoint when you invite or resend. Raw tokens are never stored in Firestore—a one-time copy link is also shown immediately as a backup.
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => void refreshEmailProviderStatus()}
+            className="shrink-0 px-2.5 py-1 rounded-[6px] border border-[#b9ccb8] bg-white/80 text-[#174c3b] text-[11px] font-semibold hover:bg-white cursor-pointer"
+          >
+            Re-check
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-start justify-between gap-3 p-4 rounded-[9px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230]">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-4 h-4 text-[#806c42] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <p className="font-bold text-[#15231f]">
+                {emailProviderStatus === 'checking'
+                  ? 'Checking automated email delivery...'
+                  : 'Automated email delivery is ready — add your RESEND_API_KEY'}
+              </p>
+              <p className="leading-relaxed">
+                The server-side email endpoint (<span className="font-mono">/api/send-invitation-email</span>) is enabled. Add <span className="font-mono">RESEND_API_KEY</span> (and optionally <span className="font-mono">INVITE_EMAIL_FROM</span> and <span className="font-mono">APP_URL</span>) to your server Secrets / Environment Variables and restart or redeploy to send invitations automatically. Until then, copy the one-time link manually after creating an invite.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refreshEmailProviderStatus()}
+            className="shrink-0 px-2.5 py-1 rounded-[6px] border border-[#ddd1b2] bg-white/80 text-[#615230] text-[11px] font-semibold hover:bg-white cursor-pointer"
+          >
+            Re-check
+          </button>
         </div>
       )}
 
@@ -405,6 +445,12 @@ export function AdminTeamView() {
                         <span className={`inline-flex px-2 py-0.5 rounded-[5px] border text-[10.5px] font-bold ${statusPillClasses(effStatus)}`}>
                           {effStatus}
                         </span>
+                        {inv.emailDeliveryStatus === 'sent' && (
+                          <p className="text-[10px] text-[#174c3b] mt-1">Email sent</p>
+                        )}
+                        {inv.emailDeliveryStatus === 'failed' && effStatus === 'Pending' && (
+                          <p className="text-[10px] text-[#9a3c35] mt-1">Email failed — copy link</p>
+                        )}
                         {inv.emailDeliveryStatus === 'not_configured' && effStatus === 'Pending' && (
                           <p className="text-[10px] text-[#806c42] mt-1">Manual link copy</p>
                         )}
@@ -576,7 +622,15 @@ export function AdminTeamView() {
             <SecondaryButton onClick={() => setInviteOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit" disabled={submitting}>
               <Mail className="w-3.5 h-3.5" />
-              <span>{submitting ? 'Generating...' : 'Create Secure Invitation'}</span>
+              <span>
+                {submitting
+                  ? emailProviderConfigured
+                    ? 'Sending...'
+                    : 'Generating...'
+                  : emailProviderConfigured
+                  ? 'Send Secure Invitation'
+                  : 'Create Secure Invitation'}
+              </span>
             </PrimaryButton>
           </div>
         </form>
@@ -586,14 +640,34 @@ export function AdminTeamView() {
       <Modal
         open={Boolean(issuedLink)}
         onClose={() => setIssuedLink(null)}
-        title={issuedLink?.isResend ? 'Fresh Invitation Link Generated' : 'Invitation Created — Copy Link'}
+        title={
+          issuedLink?.emailStatus === 'sent'
+            ? issuedLink.isResend
+              ? 'Fresh Invitation Sent'
+              : 'Invitation Email Sent'
+            : issuedLink?.isResend
+            ? 'Fresh Invitation Link Generated'
+            : 'Invitation Created — Copy Link'
+        }
         subtitle="Raw invitation tokens are never stored in the database and cannot be viewed again after closing this window."
       >
         {issuedLink && (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-[7px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230] leading-relaxed">
-              <strong>No email was sent.</strong> Automated email delivery is not configured on this server. Share this single-use link directly with <strong>{issuedLink.email}</strong>. It grants zero access unless they sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>.
-            </div>
+            {issuedLink.emailStatus === 'sent' ? (
+              <div className="p-3.5 rounded-[7px] bg-[#edf4e8] border border-[#c9d8c7] text-xs text-[#2b4d37] leading-relaxed">
+                <strong>Invitation email sent to {issuedLink.email}.</strong> They can open the email and sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>. You can also copy the single-use backup link below if needed.
+              </div>
+            ) : issuedLink.emailStatus === 'failed' ? (
+              <div className="p-3.5 rounded-[7px] bg-[#fbf1f0] border border-[#e6c2be] text-xs text-[#7d2f29] leading-relaxed">
+                <strong>Automated email delivery failed.</strong>{' '}
+                {issuedLink.emailError ? `${issuedLink.emailError} ` : ''}
+                The invitation is still active—copy and share this single-use link directly with <strong>{issuedLink.email}</strong>. It grants zero access unless they sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>.
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-[7px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230] leading-relaxed">
+                <strong>No email was sent.</strong> <span className="font-mono">RESEND_API_KEY</span> is not configured on this server. Share this single-use link directly with <strong>{issuedLink.email}</strong>. It grants zero access unless they sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>.
+              </div>
+            )}
             <div className="space-y-1.5">
               <label className="block text-[11px] font-bold uppercase tracking-[0.06em] text-[#53615a]">
                 Single-Use Invitation Link ({issuedLink.role})

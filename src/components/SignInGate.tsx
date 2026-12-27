@@ -17,67 +17,19 @@ export function SignInGate() {
   const isDenied = mode === 'denied';
 
   return (
-    <div className="min-h-screen bg-[#f7f5f2] text-[#212121] grid lg:grid-cols-12">
-      {/* Left Brand Panel — aligned with ranfurly.us light identity */}
-      <div className="relative lg:col-span-7 hidden lg:flex flex-col justify-between border-r border-[#e0e0e0] rf-hero-grid p-10 xl:p-14">
-        <div className="flex items-center justify-between">
-          <RanFurlyLogo variant="light" height={30} />
-          <span className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#505050]">
-            Private Internal Workspace
-          </span>
-        </div>
+    <div className="min-h-[100dvh] rf-hero-grid text-[#212121] flex flex-col justify-between px-5 py-5 sm:px-8 sm:py-8 lg:px-14 lg:py-10">
+      {/* Top Bar */}
+      <header className="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-4">
+        <RanFurlyLogo variant="light" height={25} />
+        <span className="text-[10.5px] sm:text-[11px] font-bold uppercase tracking-[0.11em] text-[#505050] whitespace-nowrap">
+          <span className="sm:hidden">Private</span>
+          <span className="hidden sm:inline">Private Internal Workspace</span>
+        </span>
+      </header>
 
-        <div className="max-w-xl">
-          <div className="flex items-center gap-2.5 mb-5">
-            <span className="inline-block w-6 h-[2px] bg-[#b7472a]" aria-hidden="true" />
-            <span className="text-[11.5px] font-extrabold uppercase tracking-[0.11em] text-[#505050]">
-              CRM &amp; Business Development Platform
-            </span>
-          </div>
-          <h1 className="font-display text-4xl xl:text-[46px] font-bold tracking-[-0.04em] leading-[1.08] text-[#212121]">
-            Centralized intelligence that moves every deal{' '}
-            <span className="text-[#b7472a] italic font-semibold">forward.</span>
-          </h1>
-          <p className="text-[14px] text-[#505050] mt-5 leading-[1.7] max-w-lg">
-            Built around RanFurly Systems’ business-first engineering process—connecting account research, digital assessments, opportunity qualification, versioned proposals, and delivery handovers in one audited workspace.
-          </p>
-
-          <div className="mt-10 grid grid-cols-3 gap-4">
-            {[
-              { code: '01', title: 'Invitation Only', desc: 'Single-use verified tokens tied to exact emails' },
-              { code: '02', title: 'Live RBAC', desc: 'Permissions enforced at the database layer' },
-              { code: '03', title: 'Audited Access', desc: 'Every sign-in, invite, and change is logged' },
-            ].map((item) => (
-              <div
-                key={item.title}
-                className="bg-white border border-[#e0e0e0] rounded-[10px] p-4 hover:border-[#b3b1ae] transition-colors"
-              >
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-[6px] bg-[#eeece9] text-[10px] font-bold text-[#212121] tabular-nums mb-2.5">
-                  {item.code}
-                </span>
-                <p className="text-xs font-bold text-[#212121]">{item.title}</p>
-                <p className="text-[11px] text-[#505050] mt-1 leading-relaxed">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between text-xs font-medium text-[#505050] pt-6 border-t border-[#e0e0e0]">
-          <span>© 2026 ranfurly Systems, Inc.</span>
-          <span className="text-[#b7472a] font-semibold">San Jose, CA</span>
-        </div>
-      </div>
-
-      {/* Right Authentication / Access Restricted Panel */}
-      <div className="lg:col-span-5 flex flex-col justify-between p-8 sm:p-12 lg:p-16 bg-white">
-        <div className="lg:hidden mb-8 flex items-center justify-between">
-          <RanFurlyLogo variant="light" height={28} />
-          <span className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#505050]">
-            Private
-          </span>
-        </div>
-
-        <div className="my-auto max-w-sm w-full mx-auto">
+      {/* Centered Login Card over the architectural warm paper grid background */}
+      <main className="my-auto py-8 sm:py-12 w-full flex items-center justify-center">
+        <div className="w-full max-w-[440px] bg-white border border-[#e0e0e0] rounded-[12px] p-6 sm:p-8 lg:p-9 shadow-[0_12px_32px_rgba(33,33,33,0.06)]">
           {isDenied ? (
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[7px] bg-[#fbf1f0] border border-[#e6c2be] text-[11px] font-bold text-[#9a2f2a] mb-5">
               <ShieldAlert className="w-3.5 h-3.5" />
@@ -103,14 +55,14 @@ export function SignInGate() {
             </div>
           )}
 
-          <h2 className="font-display text-[26px] font-bold tracking-[-0.03em] text-[#212121]">
+          <h1 className="font-display text-[23px] sm:text-[26px] font-bold tracking-[-0.03em] text-[#212121] leading-tight">
             {hasPendingInviteToken && !isDenied ? 'Accept Team Invitation' : 'Access Restricted'}
-          </h2>
+          </h1>
 
           <p className="text-[13px] text-[#505050] mt-3 leading-relaxed">
             {hasPendingInviteToken && !isDenied
               ? 'An invitation link was detected. Sign in with the exact Google account that received this invitation to verify your access and activate your role.'
-              : 'RanFurly CRM is a private internal workspace. Access is available exclusively to authorized team members. If you believe you should have access, contact your RanFurly administrator.'}
+              : 'This is a private internal workspace. Access is available exclusively to authorized team members. If you believe you should have access, contact your ranfurly administrator.'}
           </p>
 
           {isDenied && denialMessage && (
@@ -149,10 +101,6 @@ export function SignInGate() {
             </a>
           </div>
 
-          <p className="text-[11px] text-[#6e6c69] mt-6 leading-relaxed">
-            Having a Google account alone does not grant access. Accounts must be explicitly invited, verified, and active in the RanFurly directory. Unauthorized access attempts are recorded.
-          </p>
-
           {toast && (
             <div
               role="status"
@@ -165,19 +113,12 @@ export function SignInGate() {
             </div>
           )}
         </div>
+      </main>
 
-        <div className="pt-8 border-t border-[#e0e0e0] flex items-center justify-between text-xs text-[#6e6c69]">
-          <span>RanFurly Systems, Inc.</span>
-          <a
-            href="https://www.ranfurly.us/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-[#b7472a] hover:text-[#963820] transition-colors"
-          >
-            ranfurly.us
-          </a>
-        </div>
-      </div>
+      {/* Footer */}
+      <footer className="w-full max-w-[1440px] mx-auto pt-5 sm:pt-6 border-t border-[#e0e0e0] flex items-center justify-center text-center text-xs font-medium text-[#505050]">
+        <span>© 2026 ranfurly Systems, Inc.</span>
+      </footer>
     </div>
   );
 }

@@ -89,6 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: 'opportunities', label: 'Opportunities', icon: Briefcase },
       { id: 'research-reports', label: 'Research Reports', icon: FileSearch },
       { id: 'assessments', label: 'Assessments', icon: ClipboardCheck },
+      { id: 'documents', label: 'Documents', icon: Files },
       { id: 'stakeholder-maps', label: 'Stakeholders', icon: Network },
       { id: 'engagement-plans', label: 'Engagement Plans', icon: Compass },
       { id: 'outreach', label: 'Outreach', icon: Send },
@@ -300,6 +301,7 @@ export function Shell({
         { id: 'qc-ds', group: 'Workspace', title: 'Design System Tokens', subtitle: 'Inspect palette, typography, and components', meta: 'Preview', onSelect: onOpenDesignSystem },
         { id: 'nav-co', group: 'Jump To', title: 'Companies / Accounts', subtitle: 'Open full account directory and 360° profiles', meta: 'Page', onSelect: () => onNavigate('companies') },
         { id: 'nav-op', group: 'Jump To', title: 'Opportunities Pipeline', subtitle: 'Kanban board, table view, and qualification', meta: 'Page', onSelect: () => onNavigate('opportunities') },
+        { id: 'nav-docs', group: 'Jump To', title: 'Documents Library', subtitle: 'Centralized repository for .docx, .md, .txt, and .pdf files', meta: 'Page', onSelect: () => onNavigate('documents') },
         { id: 'nav-pr', group: 'Jump To', title: 'Proposals', subtitle: 'Structured proposals and version history', meta: 'Page', onSelect: () => onNavigate('proposals') }
       );
       return hits;
@@ -456,13 +458,13 @@ export function Shell({
     return (
       <div className="flex flex-col h-full">
         {/* Brand header */}
-        <div className={`flex items-center ${isNarrow ? 'justify-center px-2' : 'justify-between px-4'} h-[54px] border-b border-[#dfe6e1] shrink-0 bg-white`}>
+        <div className={`flex items-center ${isNarrow ? 'justify-center px-2' : 'justify-between px-4'} h-[54px] border-b border-[#e0e0e0] shrink-0 bg-white`}>
           {isNarrow ? (
             <button
               type="button"
               onClick={() => setCollapsed(false)}
               aria-label="Expand sidebar"
-              className="p-1.5 text-[#53615a] hover:text-[#174c3b] hover:bg-[#eef3ed] rounded-[7px] transition-colors cursor-pointer"
+              className="p-1.5 text-[#505050] hover:text-[#b7472a] hover:bg-[#eeece9] rounded-[7px] transition-colors cursor-pointer"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
@@ -474,7 +476,7 @@ export function Shell({
                 setMobileOpen(false);
               }}
               aria-label="RanFurly Systems CRM home"
-              className="flex items-center min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#174c3b]/30 rounded-[6px] py-1"
+              className="flex items-center min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b7472a]/30 rounded-[6px] py-1"
             >
               <RanFurlyLogo variant="light" height={23} />
             </button>
@@ -484,7 +486,7 @@ export function Shell({
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation menu"
-              className="p-1.5 text-[#53615a] hover:text-[#15231f] rounded-[7px] hover:bg-[#eef3ed]"
+              className="p-1.5 text-[#505050] hover:text-[#212121] rounded-[7px] hover:bg-[#eeece9]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -494,7 +496,7 @@ export function Shell({
                 type="button"
                 onClick={() => setCollapsed(true)}
                 aria-label="Collapse sidebar"
-                className="p-1.5 text-[#68766e] hover:text-[#174c3b] rounded-[7px] hover:bg-[#eef3ed] transition-colors cursor-pointer"
+                className="p-1.5 text-[#6e6c69] hover:text-[#b7472a] rounded-[7px] hover:bg-[#eeece9] transition-colors cursor-pointer"
               >
                 <PanelLeftClose className="w-3.5 h-3.5" />
               </button>
@@ -514,9 +516,9 @@ export function Shell({
                     type="button"
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={isOpen}
-                    className="w-full flex items-center justify-between px-2 py-1 mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#68766e] hover:text-[#174c3b] transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-between px-2 py-1 mb-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#6e6c69] hover:text-[#b7472a] transition-colors cursor-pointer"
                   >
-                    <span className={hasActiveChild && !isOpen ? 'text-[#174c3b]' : ''}>
+                    <span className={hasActiveChild && !isOpen ? 'text-[#b7472a]' : ''}>
                       {group.title}
                     </span>
                     {isOpen ? (
@@ -543,11 +545,11 @@ export function Shell({
                             aria-label={item.label}
                             className={`w-full flex items-center gap-2.5 px-2.5 py-[6.5px] rounded-[7px] text-[12px] transition-colors duration-150 cursor-pointer whitespace-nowrap border ${
                               active
-                                ? 'bg-[#edf4e8] border-[#dbe8d6] text-[#174c3b] font-semibold'
-                                : 'border-transparent text-[#53615a] font-medium hover:bg-[#f3f5f1] hover:text-[#15231f]'
+                                ? 'bg-[#f8ece8] border-[#e6c8bf] text-[#b7472a] font-semibold'
+                                : 'border-transparent text-[#505050] font-medium hover:bg-[#eeece9] hover:text-[#212121]'
                             } ${isNarrow ? 'justify-center px-0' : ''}`}
                           >
-                            <Icon className={`w-[14px] h-[14px] shrink-0 ${active ? 'text-[#174c3b]' : 'text-[#68766e] group-hover/nav:text-[#174c3b]'}`} />
+                            <Icon className={`w-[14px] h-[14px] shrink-0 ${active ? 'text-[#b7472a]' : 'text-[#6e6c69] group-hover/nav:text-[#b7472a]'}`} />
                             {!isNarrow && (
                               <>
                                 <span className="truncate flex-1 text-left">{item.label}</span>
@@ -555,10 +557,10 @@ export function Shell({
                                   <span
                                     className={`text-[10px] font-bold tabular-nums ${
                                       item.id === 'follow-ups'
-                                        ? 'text-[#9a3c35]'
+                                        ? 'text-[#9a2f2a]'
                                         : active
-                                          ? 'text-[#174c3b]'
-                                          : 'text-[#68766e]'
+                                          ? 'text-[#b7472a]'
+                                          : 'text-[#6e6c69]'
                                     }`}
                                   >
                                     {count}
@@ -570,7 +572,7 @@ export function Shell({
                           {isNarrow && (
                             <span
                               role="tooltip"
-                              className="pointer-events-none fixed left-[68px] z-50 hidden group-hover/nav:inline-flex items-center px-2.5 py-1 rounded-[7px] bg-[#0b3024] border border-[#174c3b] text-[11px] font-semibold text-white whitespace-nowrap -translate-y-7 shadow-[0_10px_24px_#0519112e]"
+                              className="pointer-events-none fixed left-[68px] z-50 hidden group-hover/nav:inline-flex items-center px-2.5 py-1 rounded-[7px] bg-[#1f1e1c] border border-[#35322e] text-[11px] font-semibold text-white whitespace-nowrap -translate-y-7 shadow-[0_10px_24px_rgba(15,14,13,0.22)]"
                             >
                               {item.label}
                             </span>
@@ -586,7 +588,7 @@ export function Shell({
         </nav>
 
         {/* Bottom User Profile */}
-        <div className="p-2.5 border-t border-[#dfe6e1] bg-[#fbfcfb] shrink-0">
+        <div className="p-2.5 border-t border-[#e0e0e0] bg-[#faf9f7] shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -595,17 +597,17 @@ export function Shell({
               setCreateOpen(false);
             }}
             aria-label="Manage workspace profile"
-            className={`w-full flex items-center gap-2.5 p-2 rounded-[7px] hover:bg-[#eef3ed] transition-colors cursor-pointer ${
+            className={`w-full flex items-center gap-2.5 p-2 rounded-[7px] hover:bg-[#eeece9] transition-colors cursor-pointer ${
               isNarrow ? 'justify-center' : ''
             }`}
           >
             <UserAvatar initials={currentUser.initials} name={currentUser.fullName} size="sm" />
             {!isNarrow && (
               <div className="min-w-0 text-left flex-1">
-                <p className="text-[12px] font-semibold text-[#15231f] truncate leading-tight">
+                <p className="text-[12px] font-semibold text-[#212121] truncate leading-tight">
                   {currentUser.fullName}
                 </p>
-                <p className="text-[10px] font-medium text-[#68766e] truncate mt-0.5">{currentUser.role}</p>
+                <p className="text-[10px] font-medium text-[#6e6c69] truncate mt-0.5">{currentUser.role}</p>
               </div>
             )}
           </button>
@@ -615,10 +617,10 @@ export function Shell({
   };
 
   return (
-    <div className="h-screen w-full overflow-hidden flex bg-[#f5f7f5] text-[#15231f]">
+    <div className="h-screen w-full overflow-hidden flex bg-[#f7f5f2] text-[#212121]">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 border-r border-[#dfe6e1] bg-white transition-[width] duration-200 ${
+        className={`hidden lg:flex flex-col shrink-0 border-r border-[#e0e0e0] bg-white transition-[width] duration-200 ${
           collapsed ? 'w-[60px]' : 'w-[244px]'
         }`}
       >
@@ -628,12 +630,12 @@ export function Shell({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden bg-[#0b251c]/35 backdrop-blur-[2px] flex"
+          className="fixed inset-0 z-50 lg:hidden bg-[#171615]/35 backdrop-blur-[2px] flex"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileOpen(false);
           }}
         >
-          <aside className="w-[256px] max-w-[85vw] h-full bg-white border-r border-[#dfe6e1] shadow-[0_18px_44px_#1a2d251c]">
+          <aside className="w-[256px] max-w-[85vw] h-full bg-white border-r border-[#e0e0e0] shadow-[0_18px_44px_rgba(23,22,21,0.14)]">
             {navContent(true)}
           </aside>
         </div>
@@ -642,13 +644,13 @@ export function Shell({
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {/* Top Bar (54px) */}
-        <header className="h-[54px] border-b border-[#dfe6e1] bg-white px-4 lg:px-7 flex items-center justify-between gap-4 shrink-0">
+        <header className="h-[54px] border-b border-[#e0e0e0] bg-white px-4 lg:px-7 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-1.5 rounded-[7px] text-[#53615a] hover:text-[#15231f] hover:bg-[#eef3ed]"
+              className="lg:hidden p-1.5 rounded-[7px] text-[#505050] hover:text-[#212121] hover:bg-[#eeece9]"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -668,11 +670,11 @@ export function Shell({
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Open global search"
-              className="flex items-center gap-2 px-2.5 py-[6px] text-xs font-medium text-[#53615a] bg-[#fbfcfb] border border-[#d6e0d9] rounded-[7px] hover:border-[#88a98e] hover:text-[#15231f] transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-2.5 py-[6px] text-xs font-medium text-[#505050] bg-[#faf9f7] border border-[#d6d3cf] rounded-[7px] hover:border-[#b3b1ae] hover:text-[#212121] transition-colors cursor-pointer"
             >
-              <Search className="w-3.5 h-3.5 text-[#68766e]" />
+              <Search className="w-3.5 h-3.5 text-[#6e6c69]" />
               <span className="hidden md:inline whitespace-nowrap">Search or jump...</span>
-              <span className="hidden md:inline text-[10px] font-mono text-[#68766e] bg-[#f3f5f1] border border-[#dfe6e1] px-1 rounded ml-2">⌘K</span>
+              <span className="hidden md:inline text-[10px] font-mono text-[#6e6c69] bg-[#eeece9] border border-[#e0e0e0] px-1 rounded ml-2">⌘K</span>
             </button>
 
             {/* Quick Create Dropdown */}
@@ -685,14 +687,14 @@ export function Shell({
                   setProfileOpen(false);
                 }}
                 aria-label="Quick create menu"
-                className="flex items-center gap-1 px-2.5 py-[6px] text-xs font-bold rounded-[7px] border border-[#174c3b] bg-[#174c3b] text-white hover:bg-[#0f392b] transition-colors cursor-pointer whitespace-nowrap"
+                className="flex items-center gap-1 px-2.5 py-[6px] text-xs font-bold rounded-[7px] border border-[#b7472a] bg-[#b7472a] text-white hover:bg-[#963820] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5 text-[#c9ee73]" />
+                <Plus className="w-3.5 h-3.5 text-white" />
                 <span className="hidden sm:inline">New</span>
               </button>
               {createOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-white border border-[#dce5dc] rounded-[9px] shadow-[0_12px_28px_#1c312714] z-40 overflow-hidden py-1 rf-enter">
-                  <p className="px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#68766e]">Quick Create</p>
+                <div className="absolute right-0 mt-2 w-64 bg-white border border-[#e0e0e0] rounded-[9px] shadow-[0_12px_28px_rgba(33,33,33,0.08)] z-40 overflow-hidden py-1 rf-enter">
+                  <p className="px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#6e6c69]">Quick Create</p>
                   {quickCreateItems.map((item) => (
                     <button
                       key={item.label}
@@ -701,10 +703,10 @@ export function Shell({
                         setCreateOpen(false);
                         item.onSelect();
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-[#eef3ed] transition-colors cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-[#eeece9] transition-colors cursor-pointer"
                     >
-                      <p className="text-xs font-semibold text-[#15231f]">{item.label}</p>
-                      <p className="text-[11px] text-[#68766e] mt-0.5">{item.desc}</p>
+                      <p className="text-xs font-semibold text-[#212121]">{item.label}</p>
+                      <p className="text-[11px] text-[#6e6c69] mt-0.5">{item.desc}</p>
                     </button>
                   ))}
                 </div>
@@ -721,24 +723,24 @@ export function Shell({
                   setProfileOpen(false);
                 }}
                 aria-label="View notifications and alerts"
-                className="relative p-1.5 rounded-[7px] text-[#53615a] hover:text-[#174c3b] hover:bg-[#eef3ed] transition-colors cursor-pointer"
+                className="relative p-1.5 rounded-[7px] text-[#505050] hover:text-[#b7472a] hover:bg-[#eeece9] transition-colors cursor-pointer"
               >
                 <Bell className="w-4 h-4" />
                 {alerts.length > 0 && (
-                  <span className="absolute top-0 right-0 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold bg-[#9a3c35] text-white flex items-center justify-center leading-none">
+                  <span className="absolute top-0 right-0 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold bg-[#9a2f2a] text-white flex items-center justify-center leading-none">
                     {alerts.length}
                   </span>
                 )}
               </button>
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white border border-[#dce5dc] rounded-[9px] shadow-[0_12px_28px_#1c312714] z-40 overflow-hidden rf-enter">
-                  <div className="px-4 py-2.5 border-b border-[#dfe6e1] bg-[#fbfcfb] flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#15231f]">Attention Required</span>
-                    <span className="text-[11px] font-semibold text-[#53615a] tabular-nums">{alerts.length} open</span>
+                <div className="absolute right-0 mt-2 w-80 bg-white border border-[#e0e0e0] rounded-[9px] shadow-[0_12px_28px_rgba(33,33,33,0.08)] z-40 overflow-hidden rf-enter">
+                  <div className="px-4 py-2.5 border-b border-[#e0e0e0] bg-[#faf9f7] flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#212121]">Attention Required</span>
+                    <span className="text-[11px] font-semibold text-[#505050] tabular-nums">{alerts.length} open</span>
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-[#dfe6e1]">
+                  <div className="max-h-72 overflow-y-auto divide-y divide-[#e0e0e0]">
                     {alerts.length === 0 ? (
-                      <p className="p-4 text-xs text-[#68766e]">No overdue tasks or stalled opportunities.</p>
+                      <p className="p-4 text-xs text-[#6e6c69]">No overdue tasks or stalled opportunities.</p>
                     ) : (
                       alerts.map((a) => (
                         <button
@@ -750,12 +752,12 @@ export function Shell({
                             else if (a.entityType === 'proposal') onNavigate('proposals');
                             else onNavigate('opportunities');
                           }}
-                          className="w-full text-left px-4 py-3 hover:bg-[#f5f7f5] transition-colors cursor-pointer"
+                          className="w-full text-left px-4 py-3 hover:bg-[#f7f5f2] transition-colors cursor-pointer"
                         >
-                          <p className={`text-[11px] font-bold ${a.severity === 'High' ? 'text-[#9a3c35]' : 'text-[#806c42]'}`}>
+                          <p className={`text-[11px] font-bold ${a.severity === 'High' ? 'text-[#9a2f2a]' : 'text-[#8a6128]'}`}>
                             {a.category}
                           </p>
-                          <p className="text-xs text-[#15231f] mt-0.5 leading-snug">{a.message}</p>
+                          <p className="text-xs text-[#212121] mt-0.5 leading-snug">{a.message}</p>
                         </button>
                       ))
                     )}
@@ -769,7 +771,7 @@ export function Shell({
               type="button"
               onClick={() => setHelpOpen(true)}
               aria-label="Open help guide"
-              className="p-1.5 rounded-[7px] text-[#53615a] hover:text-[#174c3b] hover:bg-[#eef3ed] transition-colors cursor-pointer"
+              className="p-1.5 rounded-[7px] text-[#505050] hover:text-[#b7472a] hover:bg-[#eeece9] transition-colors cursor-pointer"
             >
               <HelpCircle className="w-4 h-4" />
             </button>
@@ -784,23 +786,23 @@ export function Shell({
                   setCreateOpen(false);
                 }}
                 aria-label="Open user profile menu"
-                className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-[7px] border border-[#dce5dc] bg-white hover:bg-[#eef3ed] hover:border-[#adc39f] transition-colors cursor-pointer"
+                className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-[7px] border border-[#e0e0e0] bg-white hover:bg-[#eeece9] hover:border-[#b3b1ae] transition-colors cursor-pointer"
               >
                 <UserAvatar initials={currentUser.initials} name={currentUser.fullName} size="xs" />
-                <span className="hidden xl:inline text-xs font-semibold text-[#15231f] whitespace-nowrap">
+                <span className="hidden xl:inline text-xs font-semibold text-[#212121] whitespace-nowrap">
                   {currentUser.fullName}
                 </span>
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-72 bg-white border border-[#dce5dc] rounded-[9px] shadow-[0_12px_28px_#1c312714] z-40 overflow-hidden rf-enter">
-                  <div className="px-4 py-3 border-b border-[#dfe6e1] bg-[#fbfcfb]">
-                    <p className="text-xs font-bold text-[#15231f]">{currentUser.fullName}</p>
-                    <p className="text-[11px] font-medium text-[#53615a] mt-0.5">{currentUser.role}</p>
+                <div className="absolute right-0 mt-2 w-72 bg-white border border-[#e0e0e0] rounded-[9px] shadow-[0_12px_28px_rgba(33,33,33,0.08)] z-40 overflow-hidden rf-enter">
+                  <div className="px-4 py-3 border-b border-[#e0e0e0] bg-[#faf9f7]">
+                    <p className="text-xs font-bold text-[#212121]">{currentUser.fullName}</p>
+                    <p className="text-[11px] font-medium text-[#505050] mt-0.5">{currentUser.role}</p>
                     {currentUser.email && (
-                      <p className="text-[11px] text-[#68766e] mt-1 truncate">{currentUser.email}</p>
+                      <p className="text-[11px] text-[#6e6c69] mt-1 truncate">{currentUser.email}</p>
                     )}
-                    <p className="text-[10px] font-semibold text-[#174c3b] mt-1.5">
+                    <p className="text-[10px] font-semibold text-[#2f684e] mt-1.5">
                       Verified invitation-only session
                     </p>
                   </div>
@@ -812,9 +814,9 @@ export function Shell({
                         setProfileOpen(false);
                         onOpenDesignSystem();
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium text-[#344b39] hover:bg-[#eef3ed] hover:text-[#174c3b] rounded-[7px] cursor-pointer"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium text-[#35322e] hover:bg-[#eeece9] hover:text-[#b7472a] rounded-[7px] cursor-pointer"
                     >
-                      <Palette className="w-3.5 h-3.5 text-[#174c3b]" />
+                      <Palette className="w-3.5 h-3.5 text-[#b7472a]" />
                       <span>View Design System</span>
                     </button>
                     {currentUser.role === 'Administrator' && (
@@ -824,9 +826,9 @@ export function Shell({
                           setProfileOpen(false);
                           void syncSeedToFirestore();
                         }}
-                        className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium text-[#15231f] hover:bg-[#eef3ed] rounded-[7px] cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium text-[#212121] hover:bg-[#eeece9] rounded-[7px] cursor-pointer"
                       >
-                        <Database className="w-3.5 h-3.5 text-[#174c3b]" />
+                        <Database className="w-3.5 h-3.5 text-[#b7472a]" />
                         <span>Initialize Firestore Sample Data</span>
                       </button>
                     )}
@@ -836,7 +838,7 @@ export function Shell({
                         setProfileOpen(false);
                         void signOutWorkspace();
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-semibold text-[#9a3c35] hover:bg-[#fbf1f0] rounded-[7px] cursor-pointer"
+                      className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-semibold text-[#9a2f2a] hover:bg-[#fbf1f0] rounded-[7px] cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Sign Out</span>
@@ -857,7 +859,7 @@ export function Shell({
       {/* Command Palette (⌘K) */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-[80] flex items-start justify-center pt-[12vh] bg-[#0b251c]/35 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-[80] flex items-start justify-center pt-[12vh] bg-[#171615]/35 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Global Command Search"
@@ -868,9 +870,9 @@ export function Shell({
             if (e.key === 'Escape') setSearchOpen(false);
           }}
         >
-          <div className="w-full max-w-xl bg-white border border-[#dce5dc] rounded-[11px] shadow-[0_18px_44px_#1a2d251c] overflow-hidden rf-enter">
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-[#dfe6e1]">
-              <Search className="w-4 h-4 text-[#68766e] shrink-0" />
+          <div className="w-full max-w-xl bg-white border border-[#e0e0e0] rounded-[11px] shadow-[0_18px_44px_rgba(23,22,21,0.14)] overflow-hidden rf-enter">
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-[#e0e0e0]">
+              <Search className="w-4 h-4 text-[#6e6c69] shrink-0" />
               <input
                 type="search"
                 autoFocus
@@ -878,26 +880,26 @@ export function Shell({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleCommandKeyDown}
                 placeholder="Search companies, contacts, deals, proposals, or jump to a page..."
-                className="flex-1 bg-transparent text-sm font-medium text-[#15231f] placeholder:text-[#68766e] focus:outline-none"
+                className="flex-1 bg-transparent text-sm font-medium text-[#212121] placeholder:text-[#6e6c69] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
                 aria-label="Close search"
-                className="text-[10px] font-mono text-[#68766e] border border-[#d6e0d9] bg-[#f3f5f1] px-1.5 py-0.5 rounded hover:text-[#15231f] cursor-pointer"
+                className="text-[10px] font-mono text-[#6e6c69] border border-[#d6d3cf] bg-[#eeece9] px-1.5 py-0.5 rounded hover:text-[#212121] cursor-pointer"
               >
                 ESC
               </button>
             </div>
             <div className="max-h-[55vh] overflow-y-auto p-2 space-y-3">
               {groupedCommandHits.length === 0 ? (
-                <p className="text-xs text-[#68766e] py-8 text-center">
+                <p className="text-xs text-[#6e6c69] py-8 text-center">
                   No matching records found for “{searchQuery}”.
                 </p>
               ) : (
                 groupedCommandHits.map((group) => (
                   <div key={group.name}>
-                    <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#68766e]">{group.name}</p>
+                    <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#6e6c69]">{group.name}</p>
                     <div className="space-y-0.5">
                       {group.items.map(({ hit, flatIndex }) => {
                         const active = flatIndex === cmdIndex;
@@ -912,16 +914,16 @@ export function Shell({
                               setSearchQuery('');
                             }}
                             className={`w-full flex items-center justify-between gap-4 px-2.5 py-2 rounded-[7px] text-left transition-colors cursor-pointer ${
-                              active ? 'bg-[#edf4e8] text-[#174c3b]' : 'text-[#15231f] hover:bg-[#f3f5f1]'
+                              active ? 'bg-[#f8ece8] text-[#b7472a]' : 'text-[#212121] hover:bg-[#eeece9]'
                             }`}
                           >
                             <div className="min-w-0">
                               <p className="text-xs font-semibold truncate">{hit.title}</p>
-                              <p className="text-[11px] text-[#68766e] truncate">{hit.subtitle}</p>
+                              <p className="text-[11px] text-[#6e6c69] truncate">{hit.subtitle}</p>
                             </div>
                             <span className="flex items-center gap-2 shrink-0">
-                              <span className="text-[10px] font-mono text-[#68766e]">{hit.meta}</span>
-                              {active && <CornerDownLeft className="w-3 h-3 text-[#174c3b]" />}
+                              <span className="text-[10px] font-mono text-[#6e6c69]">{hit.meta}</span>
+                              {active && <CornerDownLeft className="w-3 h-3 text-[#b7472a]" />}
                             </span>
                           </button>
                         );
@@ -931,7 +933,7 @@ export function Shell({
                 ))
               )}
             </div>
-            <div className="px-4 py-2 border-t border-[#dfe6e1] bg-[#f3f5f1] flex items-center justify-between text-[10px] font-medium text-[#53615a]">
+            <div className="px-4 py-2 border-t border-[#e0e0e0] bg-[#eeece9] flex items-center justify-between text-[10px] font-medium text-[#505050]">
               <span>↑↓ Navigate · Enter Select</span>
               <span>RanFurly Command</span>
             </div>
@@ -946,26 +948,26 @@ export function Shell({
         title="RanFurly CRM Workspace Guide"
         subtitle="Business-first lifecycle methodology and keyboard shortcuts"
       >
-        <div className="space-y-4 text-xs text-[#53615a] leading-relaxed">
+        <div className="space-y-4 text-xs text-[#505050] leading-relaxed">
           <p>
             This workspace manages RanFurly Systems’ end-to-end business development process—from initial company research and evidence-classified assessments through 14-stage opportunity qualification, versioned proposals, negotiations, contracts, and delivery handovers.
           </p>
-          <div className="border-t border-[#dfe6e1] pt-3 space-y-1.5">
-            <p className="font-bold text-[#15231f]">Operational Safeguards</p>
+          <div className="border-t border-[#e0e0e0] pt-3 space-y-1.5">
+            <p className="font-bold text-[#212121]">Operational Safeguards</p>
             <p>Company deduplication checks normalized domain and corporate name before creation.</p>
             <p>Research findings distinguish Verified, Observed, Inferred, Unverified, and Opportunity evidence.</p>
             <p>Proposal revisions retain immutable prior versions automatically.</p>
             <p>Marking opportunities Won requires Management, Finance, or Administrator authorization.</p>
           </div>
-          <div className="border-t border-[#dfe6e1] pt-3 flex items-center justify-between">
-            <p>Press <span className="font-mono font-bold text-[#174c3b]">⌘K</span> or <span className="font-mono font-bold text-[#174c3b]">Ctrl+K</span> to open Command Search.</p>
+          <div className="border-t border-[#e0e0e0] pt-3 flex items-center justify-between">
+            <p>Press <span className="font-mono font-bold text-[#b7472a]">⌘K</span> or <span className="font-mono font-bold text-[#b7472a]">Ctrl+K</span> to open Command Search.</p>
             <button
               type="button"
               onClick={() => {
                 setHelpOpen(false);
                 onOpenDesignSystem();
               }}
-              className="font-bold text-[#174c3b] hover:underline cursor-pointer"
+              className="font-bold text-[#b7472a] hover:underline cursor-pointer"
             >
               Open Design System
             </button>
@@ -988,12 +990,12 @@ export function Shell({
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-[90] flex items-center gap-3 px-4 py-2.5 rounded-[7px] border text-xs font-semibold shadow-[0_10px_24px_#1d372712] rf-enter ${
+          className={`fixed bottom-5 right-5 z-[90] flex items-center gap-3 px-4 py-2.5 rounded-[7px] border text-xs font-semibold shadow-[0_10px_24px_rgba(23,22,21,0.09)] rf-enter ${
             toast.tone === 'error'
-              ? 'bg-[#fbf1f0] border-[#e6c2be] text-[#9a3c35]'
+              ? 'bg-[#fbf1f0] border-[#e6c2be] text-[#9a2f2a]'
               : toast.tone === 'info'
-                ? 'bg-[#edf3f5] border-[#cbdce1] text-[#466b74]'
-                : 'bg-[#edf4e8] border-[#c9d8c7] text-[#174c3b]'
+                ? 'bg-[#edf1f4] border-[#c9d4dc] text-[#465f6e]'
+                : 'bg-[#eef5f1] border-[#cde0d6] text-[#2f684e]'
           }`}
         >
           <span>{toast.message}</span>

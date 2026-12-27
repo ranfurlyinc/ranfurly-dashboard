@@ -316,6 +316,41 @@
       },
       "required": ["configKey", "updatedBy", "updatedAt"]
     },
+    "CrmDocument": {
+      "title": "CRM Document",
+      "description": "Metadata for uploaded working documents (.docx, .md, .txt, .pdf) stored in Firebase Storage with versioning and module-aligned RBAC.",
+      "type": "object",
+      "properties": {
+        "documentGroupId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "originalFileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileExtension": { "type": "string", "enum": ["docx", "md", "txt", "pdf"] },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileSize": { "type": "number" },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "uploadedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploadedByName": { "type": "string", "maxLength": 120 },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "versionNumber": { "type": "number" },
+        "parentDocumentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isLatest": { "type": "boolean" },
+        "associatedEntityType": { "type": "string", "enum": ["company", "research", "assessment", "opportunity", "proposal", "meeting", "outreach", "handover", "client", "task"] },
+        "associatedEntityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "associatedEntityLabel": { "type": "string", "maxLength": 200 },
+        "companyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accessClassification": { "type": "string", "enum": ["Standard", "Commercial", "Delivery", "Restricted"] },
+        "processingStatus": { "type": "string", "enum": ["Pending", "Processing", "Completed", "Failed"] },
+        "processingError": { "type": "string", "maxLength": 400 },
+        "extractedText": { "type": "string", "maxLength": 30000 },
+        "archived": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["documentGroupId", "fileName", "originalFileName", "fileExtension", "mimeType", "fileSize", "storagePath", "category", "uploadedBy", "uploadedByName", "uploadedAt", "versionNumber", "isLatest", "associatedEntityType", "associatedEntityId", "associatedEntityLabel", "accessClassification", "processingStatus", "archived", "createdBy", "createdAt", "updatedAt"]
+    },
     "AuditLog": {
       "title": "Audit Log",
       "description": "Immutable append-only log of material business actions.",
@@ -350,6 +385,7 @@
     "/tasks/{taskId}": { "schema": { "$ref": "#/entities/Task" }, "description": "Tasks and follow-ups." },
     "/handovers/{handoverId}": { "schema": { "$ref": "#/entities/Handover" }, "description": "Project handover records." },
     "/client_accounts/{accountId}": { "schema": { "$ref": "#/entities/ClientAccount" }, "description": "Active client account development records." },
+    "/documents/{documentId}": { "schema": { "$ref": "#/entities/CrmDocument" }, "description": "Metadata and version lineage for uploaded CRM documents stored in Firebase Storage." },
     "/config/{configId}": { "schema": { "$ref": "#/entities/WorkspaceConfig" }, "description": "Workspace configuration documents." },
     "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only audit trail." }
   }

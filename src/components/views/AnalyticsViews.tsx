@@ -69,53 +69,53 @@ export function AnalyticsView({
     <div>
       <PageHeader breadcrumb={titles[0]} title={titles[1]} description={titles[2]} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#dce5dc] rounded-[9px] bg-white divide-x divide-[#dfe6e1] mb-6 overflow-hidden">
-        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#526158]">Research Completion</p><p className="font-display text-2xl font-bold text-[#15231f] mt-1.5 tabular-nums">{researchRate}%</p></div>
-        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#526158]">Win Rate</p><p className="font-display text-2xl font-bold mt-1.5 tabular-nums text-[#174c3b]">{kpis.winRate}%</p></div>
-        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#526158]">Weighted Pipeline</p><p className="font-display text-2xl font-bold text-[#15231f] mt-1.5 tabular-nums">{formatCompactCurrency(kpis.weightedPipelineValue)}</p></div>
-        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#526158]">Closed Revenue</p><p className="font-display text-2xl font-bold text-[#15231f] mt-1.5 tabular-nums">{formatCompactCurrency(kpis.closedRevenue)}</p></div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#e0e0e0] rounded-[9px] bg-white divide-x divide-[#e0e0e0] mb-6 overflow-hidden">
+        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#505050]">Research Completion</p><p className="font-display text-2xl font-bold text-[#212121] mt-1.5 tabular-nums">{researchRate}%</p></div>
+        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#505050]">Win Rate</p><p className="font-display text-2xl font-bold mt-1.5 tabular-nums text-[#b7472a]">{kpis.winRate}%</p></div>
+        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#505050]">Weighted Pipeline</p><p className="font-display text-2xl font-bold text-[#212121] mt-1.5 tabular-nums">{formatCompactCurrency(kpis.weightedPipelineValue)}</p></div>
+        <div className="p-5"><p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#505050]">Closed Revenue</p><p className="font-display text-2xl font-bold text-[#212121] mt-1.5 tabular-nums">{formatCompactCurrency(kpis.closedRevenue)}</p></div>
       </div>
 
       <div className="grid lg:grid-cols-12 gap-5 mb-6">
-        <div className="lg:col-span-7 border border-[#dce5dc] border-t-2 border-t-[#c9d8c7] rounded-[9px] bg-white p-5">
-          <h2 className="font-display text-[13.5px] font-bold text-[#15231f] mb-4">
+        <div className="lg:col-span-7 border border-[#e0e0e0] rounded-[10px] bg-white p-5">
+          <h2 className="font-display text-[13.5px] font-bold text-[#212121] mb-4">
             {mode === 'revenue' ? 'Value by Service Pillar' : 'Pipeline Value by Stage'}
           </h2>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={mode === 'revenue' ? byService : byStage} margin={{ top: 8, right: 8, left: 0, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e6ece7" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: '#53615a', fontSize: 10 }} axisLine={{ stroke: '#dfe6e1' }} tickLine={false} angle={-25} textAnchor="end" interval={0} />
-                <YAxis tick={{ fill: '#68766e', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`} />
-                <Tooltip cursor={{ fill: 'rgba(23,76,59,0.05)' }} contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #dce5dc', borderRadius: 7, fontSize: 12, color: '#15231f', boxShadow: '0 10px 24px #1d372712' }} labelStyle={{ fontWeight: 700, color: '#15231f', marginBottom: 4 }} formatter={(v: unknown) => [formatCurrency(Number(v || 0)), 'Value']} />
-                <Bar dataKey="value" fill="#174c3b" radius={[3, 3, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#eae7e2" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: '#505050', fontSize: 10 }} axisLine={{ stroke: '#e0e0e0' }} tickLine={false} angle={-25} textAnchor="end" interval={0} />
+                <YAxis tick={{ fill: '#6e6c69', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`} />
+                <Tooltip cursor={{ fill: 'rgba(33,33,33,0.05)' }} contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #e0e0e0', borderRadius: 7, fontSize: 12, color: '#212121', boxShadow: '0 10px 24px rgba(23,22,21,0.09)' }} labelStyle={{ fontWeight: 700, color: '#212121', marginBottom: 4 }} formatter={(v: unknown) => [formatCurrency(Number(v || 0)), 'Value']} />
+                <Bar dataKey="value" fill="#b7472a" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="lg:col-span-5 border border-[#dce5dc] border-t-2 border-t-[#c9d8c7] rounded-[9px] bg-white p-5">
-          <h2 className="font-display text-[13.5px] font-bold text-[#15231f] mb-4">
+        <div className="lg:col-span-5 border border-[#e0e0e0] rounded-[10px] bg-white p-5">
+          <h2 className="font-display text-[13.5px] font-bold text-[#212121] mb-4">
             {mode === 'proposals' ? 'Proposal Status Breakdown' : 'Lost Opportunity Analysis'}
           </h2>
           {mode === 'proposals' ? (
-            <div className="divide-y divide-[#dfe6e1] text-xs">
+            <div className="divide-y divide-[#e0e0e0] text-xs">
               {proposalStats.map((ps) => (
                 <div key={ps.status} className="py-2.5 flex justify-between">
-                  <span className="font-medium text-[#15231f]">{ps.status}</span>
-                  <span className="font-semibold text-[#53615a] tabular-nums">{ps.count} · {formatCurrency(ps.value)}</span>
+                  <span className="font-medium text-[#212121]">{ps.status}</span>
+                  <span className="font-semibold text-[#505050] tabular-nums">{ps.count} · {formatCurrency(ps.value)}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="divide-y divide-[#dfe6e1] text-xs">
+            <div className="divide-y divide-[#e0e0e0] text-xs">
               {lossReasons.length === 0 ? (
-                <p className="text-[#53615a] py-4">No lost opportunities recorded.</p>
+                <p className="text-[#505050] py-4">No lost opportunities recorded.</p>
               ) : (
                 lossReasons.map((lr) => (
                   <div key={lr.reason} className="py-2.5 flex justify-between">
-                    <span className="font-medium text-[#15231f]">{lr.reason}</span>
-                    <span className="font-bold text-[#9a3c35] tabular-nums">{lr.count} deals</span>
+                    <span className="font-medium text-[#212121]">{lr.reason}</span>
+                    <span className="font-bold text-[#9a2f2a] tabular-nums">{lr.count} deals</span>
                   </div>
                 ))
               )}
@@ -124,13 +124,13 @@ export function AnalyticsView({
         </div>
       </div>
 
-      <div className="border border-[#dce5dc] border-t-2 border-t-[#c9d8c7] rounded-[9px] bg-white overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#dfe6e1]">
-          <h2 className="font-display text-[13.5px] font-bold text-[#15231f]">Team Contribution Matrix</h2>
+      <div className="border border-[#e0e0e0] rounded-[10px] bg-white overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#e0e0e0]">
+          <h2 className="font-display text-[13.5px] font-bold text-[#212121]">Team Contribution Matrix</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="bg-[#f3f5f1] text-[#526158] border-b border-[#dfe6e1]">
+            <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
               <tr>
                 <th className="text-left text-[11px] font-bold uppercase tracking-[0.06em] px-5 py-2.5">Member</th>
                 <th className="text-right text-[11px] font-bold uppercase tracking-[0.06em] px-4 py-2.5">Prospects</th>
@@ -141,16 +141,16 @@ export function AnalyticsView({
                 <th className="text-right text-[11px] font-bold uppercase tracking-[0.06em] px-5 py-2.5">Revenue Won</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#dfe6e1]">
+            <tbody className="divide-y divide-[#e0e0e0]">
               {team.map((t) => (
-                <tr key={t.member.id} className="hover:bg-[#f5f7f5]">
-                  <td className="px-5 py-2.5 font-semibold text-[#15231f]">{t.member.fullName}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{t.assignedProspects}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{t.researchCompleted}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{t.outreachCount}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{t.meetingsCount}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{t.proposalsPrepared}</td>
-                  <td className="px-5 py-2.5 text-right tabular-nums font-bold text-[#174c3b]">{formatCurrency(t.revenueGenerated)}</td>
+                <tr key={t.member.id} className="hover:bg-[#f7f5f2]">
+                  <td className="px-5 py-2.5 font-semibold text-[#212121]">{t.member.fullName}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#505050] font-medium">{t.assignedProspects}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#505050] font-medium">{t.researchCompleted}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#505050] font-medium">{t.outreachCount}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#505050] font-medium">{t.meetingsCount}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#505050] font-medium">{t.proposalsPrepared}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums font-bold text-[#b7472a]">{formatCurrency(t.revenueGenerated)}</td>
                 </tr>
               ))}
             </tbody>

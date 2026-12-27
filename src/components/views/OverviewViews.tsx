@@ -59,7 +59,7 @@ const DATE_PRESETS: { id: DateFilterPreset; label: string }[] = [
 ];
 
 // Official RanFurly forest green + exact --pillar-accent hues from https://www.ranfurly.us/
-const DONUT_COLORS = ['#174c3b', '#86ae58', '#83b9a5', '#82a7d0', '#bb9c7e', '#b59dc9'];
+const DONUT_COLORS = ['#b7472a', '#35322e', '#5f7d6e', '#6f8591', '#9a7b5c', '#7d728a'];
 
 export function ExecutiveDashboardView({
   onNavigate,
@@ -221,7 +221,7 @@ export function ExecutiveDashboardView({
         actions={
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto max-w-full">
             <div
-              className="grid grid-cols-3 sm:flex items-center gap-0.5 p-0.5 bg-[#f3f5f1] border border-[#dfe6e1] rounded-[7px] w-full sm:w-auto"
+              className="grid grid-cols-3 sm:flex items-center gap-0.5 p-0.5 bg-[#eeece9] border border-[#e0e0e0] rounded-[7px] w-full sm:w-auto"
               role="group"
               aria-label="Date range filter"
             >
@@ -232,8 +232,8 @@ export function ExecutiveDashboardView({
                   onClick={() => setPreset(p.id)}
                   className={`px-2.5 py-[5px] text-[11px] font-semibold text-center rounded-[5px] transition-colors cursor-pointer whitespace-nowrap ${
                     preset === p.id
-                      ? 'bg-white text-[#174c3b] shadow-[0_1px_2px_rgba(21,35,31,0.08)]'
-                      : 'text-[#53615a] hover:text-[#15231f]'
+                      ? 'bg-white text-[#b7472a] shadow-[0_1px_2px_rgba(33,33,33,0.08)]'
+                      : 'text-[#505050] hover:text-[#212121]'
                   }`}
                 >
                   {p.label}
@@ -242,7 +242,7 @@ export function ExecutiveDashboardView({
             </div>
             {onOpenDesignSystem && (
               <SecondaryButton onClick={onOpenDesignSystem} ariaLabel="Open Design System">
-                <Palette className="w-3.5 h-3.5 text-[#174c3b]" />
+                <Palette className="w-3.5 h-3.5 text-[#b7472a]" />
                 <span>Design System</span>
               </SecondaryButton>
             )}
@@ -253,7 +253,7 @@ export function ExecutiveDashboardView({
             <PrimaryButton
               onClick={() => (onNewOpportunity ? onNewOpportunity() : onNavigate('opportunities'))}
             >
-              <Plus className="w-3.5 h-3.5 text-[#c9ee73]" />
+              <Plus className="w-3.5 h-3.5 text-[#d9765e]" />
               <span>New Opportunity</span>
             </PrimaryButton>
           </div>
@@ -263,9 +263,9 @@ export function ExecutiveDashboardView({
       {/* KPI Matrix — clean light bordered grid */}
       <section
         aria-label="Key performance indicators"
-        className="grid grid-cols-2 lg:grid-cols-4 border border-[#dce5dc] rounded-[9px] bg-white overflow-hidden mb-5"
+        className="grid grid-cols-2 lg:grid-cols-4 border border-[#e0e0e0] rounded-[9px] bg-white overflow-hidden mb-5"
       >
-        <div className="border-b border-r border-[#dfe6e1]">
+        <div className="border-b border-r border-[#e0e0e0]">
           <MetricCard
             label="Total Prospects"
             value={String(kpis.totalProspects)}
@@ -274,7 +274,7 @@ export function ExecutiveDashboardView({
             onClick={() => onNavigate('prospects')}
           />
         </div>
-        <div className="border-b lg:border-r border-[#dfe6e1]">
+        <div className="border-b lg:border-r border-[#e0e0e0]">
           <MetricCard
             label="Qualified Opportunities"
             value={String(kpis.qualifiedOpportunities)}
@@ -283,7 +283,7 @@ export function ExecutiveDashboardView({
             onClick={() => onNavigate('opportunities')}
           />
         </div>
-        <div className="border-b border-r border-[#dfe6e1]">
+        <div className="border-b border-r border-[#e0e0e0]">
           <MetricCard
             label="Active Pipeline"
             value={formatCompactCurrency(kpis.totalPipelineValue)}
@@ -292,7 +292,7 @@ export function ExecutiveDashboardView({
             onClick={() => onNavigate('opportunities')}
           />
         </div>
-        <div className="border-b border-[#dfe6e1]">
+        <div className="border-b border-[#e0e0e0]">
           <MetricCard
             label="Weighted Pipeline"
             value={formatCompactCurrency(kpis.weightedPipelineValue)}
@@ -302,7 +302,7 @@ export function ExecutiveDashboardView({
             onClick={() => onNavigate('analytics-pipeline')}
           />
         </div>
-        <div className="border-b lg:border-b-0 border-r border-[#dfe6e1]">
+        <div className="border-b lg:border-b-0 border-r border-[#e0e0e0]">
           <MetricCard
             label="Proposals Submitted"
             value={String(kpis.proposalsSubmitted)}
@@ -311,7 +311,7 @@ export function ExecutiveDashboardView({
             onClick={() => onNavigate('proposals')}
           />
         </div>
-        <div className="border-b lg:border-b-0 lg:border-r border-[#dfe6e1]">
+        <div className="border-b lg:border-b-0 lg:border-r border-[#e0e0e0]">
           <MetricCard
             label="Won Deals"
             value={String(pipeline.closed.won.count)}
@@ -320,7 +320,7 @@ export function ExecutiveDashboardView({
             onClick={() => onNavigate('won-opportunities')}
           />
         </div>
-        <div className="border-r border-[#dfe6e1]">
+        <div className="border-r border-[#e0e0e0]">
           <MetricCard
             label="Closed Revenue"
             value={formatCompactCurrency(kpis.closedRevenue)}
@@ -352,17 +352,17 @@ export function ExecutiveDashboardView({
           legend={
             <div className="w-full flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-5">
-                <span className="text-[#53615a]">
-                  Won <span className="font-bold text-[#174c3b] ml-1 tabular-nums">{pipeline.closed.won.count} ({formatCompactCurrency(pipeline.closed.won.value)})</span>
+                <span className="text-[#505050]">
+                  Won <span className="font-bold text-[#b7472a] ml-1 tabular-nums">{pipeline.closed.won.count} ({formatCompactCurrency(pipeline.closed.won.value)})</span>
                 </span>
-                <span className="text-[#53615a]">
-                  Lost <span className="font-bold text-[#9a3c35] ml-1 tabular-nums">{pipeline.closed.lost.count} ({formatCompactCurrency(pipeline.closed.lost.value)})</span>
+                <span className="text-[#505050]">
+                  Lost <span className="font-bold text-[#9a2f2a] ml-1 tabular-nums">{pipeline.closed.lost.count} ({formatCompactCurrency(pipeline.closed.lost.value)})</span>
                 </span>
-                <span className="text-[#53615a]">
-                  Nurture <span className="font-bold text-[#344b39] ml-1 tabular-nums">{pipeline.closed.nurture.count}</span>
+                <span className="text-[#505050]">
+                  Nurture <span className="font-bold text-[#35322e] ml-1 tabular-nums">{pipeline.closed.nurture.count}</span>
                 </span>
               </div>
-              <span className="text-[11px] font-semibold text-[#68766e]">Weighted {formatCompactCurrency(kpis.weightedPipelineValue)}</span>
+              <span className="text-[11px] font-semibold text-[#6e6c69]">Weighted {formatCompactCurrency(kpis.weightedPipelineValue)}</span>
             </div>
           }
         >
@@ -374,28 +374,28 @@ export function ExecutiveDashboardView({
                   key={row.stage}
                   type="button"
                   onClick={() => onNavigate('opportunities')}
-                  className="w-full grid grid-cols-12 items-center gap-3 py-[4.5px] px-2 -mx-2 rounded-[6px] hover:bg-[#eef3ed] transition-colors text-left cursor-pointer group"
+                  className="w-full grid grid-cols-12 items-center gap-3 py-[4.5px] px-2 -mx-2 rounded-[6px] hover:bg-[#eeece9] transition-colors text-left cursor-pointer group"
                 >
-                  <span className="col-span-4 sm:col-span-3 text-[11.5px] font-medium text-[#344b39] group-hover:text-[#15231f] truncate">
+                  <span className="col-span-4 sm:col-span-3 text-[11.5px] font-medium text-[#35322e] group-hover:text-[#212121] truncate">
                     {row.shortLabel}
                   </span>
                   <div className="col-span-4 sm:col-span-5 flex items-center gap-2">
-                    <div className="flex-1 h-[6px] bg-[#edf3eb] rounded-full overflow-hidden">
+                    <div className="flex-1 h-[6px] bg-[#eeece9] rounded-full overflow-hidden">
                       {barWidth > 0 && (
                         <div
-                          className="h-full bg-[#174c3b] group-hover:bg-[#0f392b] transition-[width,background-color] duration-200 rounded-full"
+                          className="h-full bg-[#b7472a] group-hover:bg-[#963820] transition-[width,background-color] duration-200 rounded-full"
                           style={{ width: `${barWidth}%` }}
                         />
                       )}
                     </div>
                   </div>
-                  <span className="col-span-1 text-right text-[11px] font-semibold text-[#68766e] tabular-nums">
+                  <span className="col-span-1 text-right text-[11px] font-semibold text-[#6e6c69] tabular-nums">
                     {row.count}
                   </span>
-                  <span className="col-span-3 text-right text-[11.5px] font-semibold text-[#15231f] tabular-nums whitespace-nowrap">
+                  <span className="col-span-3 text-right text-[11.5px] font-semibold text-[#212121] tabular-nums whitespace-nowrap">
                     {row.value > 0 ? formatCompactCurrency(row.value) : '—'}
                     {row.sharePct > 0 && (
-                      <span className="hidden sm:inline text-[#68766e] font-medium text-[10px] ml-1.5">
+                      <span className="hidden sm:inline text-[#6e6c69] font-medium text-[10px] ml-1.5">
                         {row.sharePct}%
                       </span>
                     )}
@@ -415,11 +415,11 @@ export function ExecutiveDashboardView({
           legend={
             <>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block w-2.5 h-2.5 rounded-[2px] bg-[#174c3b]" />
+                <span className="inline-block w-2.5 h-2.5 rounded-[2px] bg-[#b7472a]" />
                 <span>Won Revenue</span>
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="inline-block w-3 border-t-2 border-[#86ae58]" />
+                <span className="inline-block w-3 border-t-2 border-[#35322e]" />
                 <span>Weighted Pipeline Added</span>
               </span>
             </>
@@ -428,43 +428,43 @@ export function ExecutiveDashboardView({
           <div className="h-[272px] w-full mt-1">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={revenueTrendData} margin={{ top: 10, right: 6, left: -10, bottom: 2 }}>
-                <CartesianGrid stroke="#e6ece7" strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="#eae7e2" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="month"
-                  tick={{ fill: '#53615a', fontSize: 11 }}
-                  axisLine={{ stroke: '#dfe6e1' }}
+                  tick={{ fill: '#505050', fontSize: 11 }}
+                  axisLine={{ stroke: '#e0e0e0' }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: '#68766e', fontSize: 10 }}
+                  tick={{ fill: '#6e6c69', fontSize: 10 }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v: number) => `$${Math.round(v / 1000)}k`}
                 />
                 <Tooltip
-                  cursor={{ fill: 'rgba(23, 76, 59, 0.05)' }}
+                  cursor={{ fill: 'rgba(33, 33, 33, 0.05)' }}
                   contentStyle={{
                     backgroundColor: '#ffffff',
-                    border: '1px solid #dce5dc',
+                    border: '1px solid #e0e0e0',
                     borderRadius: 7,
                     fontSize: 12,
-                    color: '#15231f',
-                    boxShadow: '0 10px 24px #1d372712',
+                    color: '#212121',
+                    boxShadow: '0 10px 24px rgba(23,22,21,0.09)',
                   }}
                   formatter={(v: unknown, name: unknown) => [
                     formatCurrency(Number(v || 0)),
                     name === 'won' ? 'Won Revenue' : 'Weighted Added',
                   ]}
-                  labelStyle={{ color: '#15231f', fontWeight: 700, marginBottom: 4 }}
+                  labelStyle={{ color: '#212121', fontWeight: 700, marginBottom: 4 }}
                 />
-                <Bar dataKey="won" fill="#174c3b" radius={[3, 3, 0, 0]} maxBarSize={26} />
+                <Bar dataKey="won" fill="#b7472a" radius={[3, 3, 0, 0]} maxBarSize={26} />
                 <Line
                   type="linear"
                   dataKey="weightedAdded"
-                  stroke="#86ae58"
+                  stroke="#35322e"
                   strokeWidth={2}
-                  dot={{ r: 3.5, fill: '#ffffff', stroke: '#86ae58', strokeWidth: 2 }}
-                  activeDot={{ r: 5, fill: '#c9ee73', stroke: '#174c3b', strokeWidth: 1.5 }}
+                  dot={{ r: 3.5, fill: '#ffffff', stroke: '#35322e', strokeWidth: 2 }}
+                  activeDot={{ r: 5, fill: '#d9765e', stroke: '#b7472a', strokeWidth: 1.5 }}
                 />
               </ComposedChart>
             </ResponsiveContainer>
@@ -474,17 +474,17 @@ export function ExecutiveDashboardView({
 
       {/* Actionable Row: Attention Required + Activity Timeline */}
       <section className="grid lg:grid-cols-12 gap-5 mb-5">
-        <div className="lg:col-span-6 border border-[#dce5dc] border-t-2 border-t-[#c9d8c7] rounded-[9px] bg-white flex flex-col">
-          <div className="px-5 pt-4 pb-3 border-b border-[#dfe6e1] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="lg:col-span-6 border border-[#e0e0e0] rounded-[10px] bg-white flex flex-col">
+          <div className="px-5 pt-4 pb-3 border-b border-[#e0e0e0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="flex items-baseline gap-2.5">
-              <h2 className="font-display text-[13.5px] font-bold text-[#15231f]">
+              <h2 className="font-display text-[13.5px] font-bold text-[#212121]">
                 Attention Required
               </h2>
-              <span className="text-[11px] font-bold text-[#806c42] tabular-nums">
+              <span className="text-[11px] font-bold text-[#8a6128] tabular-nums">
                 {attentionItems.length} items
               </span>
             </div>
-            <div className="flex items-center gap-0.5 bg-[#f3f5f1] border border-[#dfe6e1] rounded-[7px] p-0.5 overflow-x-auto">
+            <div className="flex items-center gap-0.5 bg-[#eeece9] border border-[#e0e0e0] rounded-[7px] p-0.5 overflow-x-auto">
               {(
                 [
                   { id: 'all', label: 'All' },
@@ -500,8 +500,8 @@ export function ExecutiveDashboardView({
                   onClick={() => setAlertTab(t.id)}
                   className={`px-2 py-1 text-[11px] font-semibold rounded-[5px] transition-colors whitespace-nowrap cursor-pointer ${
                     alertTab === t.id
-                      ? 'bg-white text-[#174c3b] shadow-[0_1px_2px_rgba(21,35,31,0.08)]'
-                      : 'text-[#53615a] hover:text-[#15231f]'
+                      ? 'bg-white text-[#b7472a] shadow-[0_1px_2px_rgba(33,33,33,0.08)]'
+                      : 'text-[#505050] hover:text-[#212121]'
                   }`}
                 >
                   {t.label}
@@ -510,9 +510,9 @@ export function ExecutiveDashboardView({
             </div>
           </div>
 
-          <div className="divide-y divide-[#dfe6e1] max-h-[340px] overflow-y-auto px-5">
+          <div className="divide-y divide-[#e0e0e0] max-h-[340px] overflow-y-auto px-5">
             {filteredAttention.length === 0 ? (
-              <p className="text-xs text-[#68766e] py-10 text-center">
+              <p className="text-xs text-[#6e6c69] py-10 text-center">
                 No items require attention in this category.
               </p>
             ) : (
@@ -521,11 +521,11 @@ export function ExecutiveDashboardView({
                   key={item.id}
                   type="button"
                   onClick={item.onAction}
-                  className="w-full py-3 flex items-start justify-between gap-4 hover:bg-[#f5f7f5] px-2 -mx-2 transition-colors text-left cursor-pointer"
+                  className="w-full py-3 flex items-start justify-between gap-4 hover:bg-[#f7f5f2] px-2 -mx-2 transition-colors text-left cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#15231f] leading-snug">{item.message}</p>
-                    <p className="text-[11px] text-[#68766e] mt-0.5">{item.category}</p>
+                    <p className="text-xs font-medium text-[#212121] leading-snug">{item.message}</p>
+                    <p className="text-[11px] text-[#6e6c69] mt-0.5">{item.category}</p>
                   </div>
                   <StatusText label={item.severityLabel} tone={item.tone} />
                 </button>
@@ -549,10 +549,10 @@ export function ExecutiveDashboardView({
 
       {/* Bottom Analytical Row: Portfolio Breakdown + Team Performance */}
       <section className="grid lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-4 border border-[#dce5dc] border-t-2 border-t-[#c9d8c7] rounded-[9px] bg-white p-5 flex flex-col">
+        <div className="lg:col-span-4 border border-[#e0e0e0] rounded-[10px] bg-white p-5 flex flex-col">
           <div className="flex flex-col gap-2.5 mb-4">
-            <h2 className="font-display text-[13.5px] font-bold text-[#15231f]">Portfolio Breakdown</h2>
-            <div className="grid grid-cols-4 gap-0.5 bg-[#f3f5f1] border border-[#dfe6e1] rounded-[7px] p-0.5">
+            <h2 className="font-display text-[13.5px] font-bold text-[#212121]">Portfolio Breakdown</h2>
+            <div className="grid grid-cols-4 gap-0.5 bg-[#eeece9] border border-[#e0e0e0] rounded-[7px] p-0.5">
               {(['service', 'industry', 'country', 'priority'] as const).map((t) => (
                 <button
                   key={t}
@@ -560,8 +560,8 @@ export function ExecutiveDashboardView({
                   onClick={() => setDistTab(t)}
                   className={`px-1.5 py-1 text-[10.5px] font-semibold rounded-[5px] capitalize cursor-pointer text-center ${
                     distTab === t
-                      ? 'bg-white text-[#174c3b] shadow-[0_1px_2px_rgba(21,35,31,0.08)]'
-                      : 'text-[#53615a] hover:text-[#15231f]'
+                      ? 'bg-white text-[#b7472a] shadow-[0_1px_2px_rgba(33,33,33,0.08)]'
+                      : 'text-[#505050] hover:text-[#212121]'
                   }`}
                 >
                   {t}
@@ -591,18 +591,18 @@ export function ExecutiveDashboardView({
                   <Tooltip
                     contentStyle={{
                       backgroundColor: '#ffffff',
-                      border: '1px solid #dce5dc',
+                      border: '1px solid #e0e0e0',
                       borderRadius: 7,
                       fontSize: 12,
-                      color: '#15231f',
-                      boxShadow: '0 10px 24px #1d372712',
+                      color: '#212121',
+                      boxShadow: '0 10px 24px rgba(23,22,21,0.09)',
                     }}
                     formatter={(v: unknown) => formatCurrency(Number(v || 0))}
                   />
                 </PieChart>
               </ResponsiveContainer>
             </div>
-            <div className="divide-y divide-[#dfe6e1] border-t border-[#dfe6e1]">
+            <div className="divide-y divide-[#e0e0e0] border-t border-[#e0e0e0]">
               {distributionData.slice(0, 5).map((row, idx) => (
                 <div key={row.name} className="flex items-center justify-between gap-2 py-2 text-[11.5px]">
                   <div className="flex items-center gap-2 min-w-0">
@@ -610,11 +610,11 @@ export function ExecutiveDashboardView({
                       className="w-2.5 h-2.5 rounded-[3px] shrink-0"
                       style={{ backgroundColor: DONUT_COLORS[idx % DONUT_COLORS.length] }}
                     />
-                    <span className="font-medium text-[#344b39] truncate">{row.name}</span>
+                    <span className="font-medium text-[#35322e] truncate">{row.name}</span>
                   </div>
-                  <span className="text-[11px] font-semibold text-[#15231f] tabular-nums shrink-0">
+                  <span className="text-[11px] font-semibold text-[#212121] tabular-nums shrink-0">
                     {formatCompactCurrency(row.value)}
-                    <span className="text-[#68766e] font-medium ml-1.5">{row.pct}%</span>
+                    <span className="text-[#6e6c69] font-medium ml-1.5">{row.pct}%</span>
                   </span>
                 </div>
               ))}
@@ -622,17 +622,17 @@ export function ExecutiveDashboardView({
           </div>
         </div>
 
-        <div className="lg:col-span-8 border border-[#dce5dc] border-t-2 border-t-[#c9d8c7] rounded-[9px] bg-white overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-[#dfe6e1] flex items-center justify-between gap-3">
+        <div className="lg:col-span-8 border border-[#e0e0e0] rounded-[10px] bg-white overflow-hidden flex flex-col">
+          <div className="px-5 py-4 border-b border-[#e0e0e0] flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-[13.5px] font-bold text-[#15231f]">Team Performance</h2>
-              <p className="text-[11px] font-medium text-[#68766e] mt-0.5">Live attribution across pipeline, proposals, and closed revenue</p>
+              <h2 className="font-display text-[13.5px] font-bold text-[#212121]">Team Performance</h2>
+              <p className="text-[11px] font-medium text-[#6e6c69] mt-0.5">Live attribution across pipeline, proposals, and closed revenue</p>
             </div>
             <SecondaryButton onClick={() => onNavigate('analytics-team')}>Full Report</SecondaryButton>
           </div>
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-xs">
-              <thead className="bg-[#f3f5f1] text-[#526158] border-b border-[#dfe6e1]">
+              <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
                 <tr>
                   <th className="text-left text-[10.5px] font-bold uppercase tracking-[0.05em] pl-5 pr-2 py-2.5">Member</th>
                   <th className="text-right text-[10.5px] font-bold uppercase tracking-[0.05em] px-2 py-2.5">Prosp.</th>
@@ -643,24 +643,24 @@ export function ExecutiveDashboardView({
                   <th className="text-right text-[10.5px] font-bold uppercase tracking-[0.05em] pl-2 pr-5 py-2.5">Revenue</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dfe6e1]">
+              <tbody className="divide-y divide-[#e0e0e0]">
                 {teamMetrics.map((row) => (
-                  <tr key={row.member.id} className="hover:bg-[#f5f7f5] transition-colors">
+                  <tr key={row.member.id} className="hover:bg-[#f7f5f2] transition-colors">
                     <td className="pl-5 pr-2 py-2.5 whitespace-nowrap">
                       <div className="flex items-center gap-2.5">
                         <UserAvatar initials={row.member.initials} name={row.member.fullName} size="xs" />
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#15231f] leading-tight">{row.member.fullName}</p>
-                          <p className="text-[10px] font-medium text-[#68766e] truncate max-w-[165px]">{row.member.role}</p>
+                          <p className="font-semibold text-[#212121] leading-tight">{row.member.fullName}</p>
+                          <p className="text-[10px] font-medium text-[#6e6c69] truncate max-w-[165px]">{row.member.role}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{row.assignedProspects}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{row.opportunitiesManaged}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{row.meetingsCount}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-[#53615a] font-medium">{row.proposalsPrepared}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums font-bold text-[#174c3b]">{row.dealsWon}</td>
-                    <td className="pl-2 pr-5 py-2.5 text-right tabular-nums font-semibold text-[#15231f] whitespace-nowrap">{formatCurrency(row.revenueGenerated)}</td>
+                    <td className="px-2 py-2.5 text-right tabular-nums text-[#505050] font-medium">{row.assignedProspects}</td>
+                    <td className="px-2 py-2.5 text-right tabular-nums text-[#505050] font-medium">{row.opportunitiesManaged}</td>
+                    <td className="px-2 py-2.5 text-right tabular-nums text-[#505050] font-medium">{row.meetingsCount}</td>
+                    <td className="px-2 py-2.5 text-right tabular-nums text-[#505050] font-medium">{row.proposalsPrepared}</td>
+                    <td className="px-2 py-2.5 text-right tabular-nums font-bold text-[#b7472a]">{row.dealsWon}</td>
+                    <td className="pl-2 pr-5 py-2.5 text-right tabular-nums font-semibold text-[#212121] whitespace-nowrap">{formatCurrency(row.revenueGenerated)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -670,7 +670,7 @@ export function ExecutiveDashboardView({
       </section>
 
       {/* Quiet quick-jump footer row for active clients */}
-      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-[#68766e]">
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-[#6e6c69]">
         <span>Active client accounts:</span>
         {state.companies
           .filter((c) => !c.archived && c.isClient)
@@ -679,7 +679,7 @@ export function ExecutiveDashboardView({
               key={c.id}
               type="button"
               onClick={() => onOpenCompany(c.id)}
-              className="text-[#174c3b] hover:text-[#52733f] underline-offset-4 hover:underline transition-colors cursor-pointer font-semibold"
+              className="text-[#b7472a] hover:text-[#963820] underline-offset-4 hover:underline transition-colors cursor-pointer font-semibold"
             >
               {c.name}
             </button>
@@ -717,14 +717,14 @@ export function MyDashboardView({
         }
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#dce5dc] rounded-[9px] bg-white overflow-hidden mb-5">
-        <div className="border-r border-b lg:border-b-0 border-[#dfe6e1]">
+      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#e0e0e0] rounded-[9px] bg-white overflow-hidden mb-5">
+        <div className="border-r border-b lg:border-b-0 border-[#e0e0e0]">
           <MetricCard label="Assigned Accounts" value={String(myCompanies.length)} context="Owned accounts" onClick={() => onNavigate('companies')} />
         </div>
-        <div className="lg:border-r border-b lg:border-b-0 border-[#dfe6e1]">
+        <div className="lg:border-r border-b lg:border-b-0 border-[#e0e0e0]">
           <MetricCard label="My Opportunities" value={String(myOpps.length)} context={formatCompactCurrency(myOpps.reduce((s, o) => s + o.estimatedValue, 0)) + ' total'} onClick={() => onNavigate('opportunities')} />
         </div>
-        <div className="border-r border-[#dfe6e1]">
+        <div className="border-r border-[#e0e0e0]">
           <MetricCard label="Open Tasks" value={String(myTasks.length)} context="Assigned to you" onClick={() => onNavigate('my-tasks')} />
         </div>
         <div>
@@ -733,31 +733,31 @@ export function MyDashboardView({
       </div>
 
       <div className="grid lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 border border-[#dce5dc] rounded-[9px] bg-white p-5">
-          <h2 className="font-display text-[13.5px] font-bold text-[#15231f] mb-4">My Active Opportunities</h2>
+        <div className="lg:col-span-7 border border-[#e0e0e0] rounded-[9px] bg-white p-5">
+          <h2 className="font-display text-[13.5px] font-bold text-[#212121] mb-4">My Active Opportunities</h2>
           {myOpps.length === 0 ? (
-            <p className="text-xs text-[#68766e] py-4">No opportunities currently assigned to your profile.</p>
+            <p className="text-xs text-[#6e6c69] py-4">No opportunities currently assigned to your profile.</p>
           ) : (
-            <div className="divide-y divide-[#dfe6e1]">
+            <div className="divide-y divide-[#e0e0e0]">
               {myOpps.map((o) => {
                 const comp = state.companies.find((c) => c.id === o.companyId);
                 return (
                   <div key={o.id} className="py-3 flex items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#15231f] truncate">
-                        <span className="font-mono text-[#68766e] font-normal mr-2">{o.oppCode}</span>
+                      <p className="text-xs font-semibold text-[#212121] truncate">
+                        <span className="font-mono text-[#6e6c69] font-normal mr-2">{o.oppCode}</span>
                         {o.title}
                       </p>
                       <button
                         type="button"
                         onClick={() => onOpenCompany(o.companyId)}
-                        className="text-[11px] font-medium text-[#53615a] hover:text-[#174c3b] mt-0.5 cursor-pointer"
+                        className="text-[11px] font-medium text-[#505050] hover:text-[#b7472a] mt-0.5 cursor-pointer"
                       >
                         {comp?.name} · {o.serviceCategory}
                       </button>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xs font-bold text-[#15231f] tabular-nums">{formatCurrency(o.estimatedValue)}</p>
+                      <p className="text-xs font-bold text-[#212121] tabular-nums">{formatCurrency(o.estimatedValue)}</p>
                       <StatusText label={o.stage} tone={statusToneForStage(o.stage)} />
                     </div>
                   </div>
@@ -768,22 +768,22 @@ export function MyDashboardView({
         </div>
 
         <div className="lg:col-span-5 space-y-5">
-          <div className="border border-[#dce5dc] rounded-[9px] bg-white p-5">
-            <h2 className="font-display text-[13.5px] font-bold text-[#15231f] mb-4">My Open Tasks</h2>
+          <div className="border border-[#e0e0e0] rounded-[9px] bg-white p-5">
+            <h2 className="font-display text-[13.5px] font-bold text-[#212121] mb-4">My Open Tasks</h2>
             {myTasks.length === 0 ? (
-              <p className="text-xs text-[#68766e] py-3">All assigned tasks are completed.</p>
+              <p className="text-xs text-[#6e6c69] py-3">All assigned tasks are completed.</p>
             ) : (
-              <div className="divide-y divide-[#dfe6e1]">
+              <div className="divide-y divide-[#e0e0e0]">
                 {myTasks.map((t) => (
                   <div key={t.id} className="py-2.5 flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-[#15231f]">{t.title}</p>
-                      <p className="text-[11px] text-[#68766e] mt-0.5 tabular-nums">Due {t.dueDate}</p>
+                      <p className="text-xs font-medium text-[#212121]">{t.title}</p>
+                      <p className="text-[11px] text-[#6e6c69] mt-0.5 tabular-nums">Due {t.dueDate}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => updateTask(t.id, { status: 'Completed' })}
-                      className="text-[11px] font-bold text-[#174c3b] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      className="text-[11px] font-bold text-[#b7472a] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Mark Done
                     </button>
@@ -793,19 +793,19 @@ export function MyDashboardView({
             )}
           </div>
 
-          <div className="border border-[#dce5dc] rounded-[9px] bg-white p-5">
+          <div className="border border-[#e0e0e0] rounded-[9px] bg-white p-5">
             <div className="flex items-center gap-2 mb-3">
-              <Calendar className="w-3.5 h-3.5 text-[#174c3b]" />
-              <h2 className="font-display text-[13.5px] font-bold text-[#15231f]">Scheduled Meetings</h2>
+              <Calendar className="w-3.5 h-3.5 text-[#b7472a]" />
+              <h2 className="font-display text-[13.5px] font-bold text-[#212121]">Scheduled Meetings</h2>
             </div>
             {myMeetings.length === 0 ? (
-              <p className="text-xs text-[#68766e]">No scheduled meetings owned by you.</p>
+              <p className="text-xs text-[#6e6c69]">No scheduled meetings owned by you.</p>
             ) : (
               <div className="space-y-2.5">
                 {myMeetings.map((m) => (
-                  <div key={m.id} className="border-t border-[#dfe6e1] pt-2.5 first:border-t-0 first:pt-0">
-                    <p className="text-xs font-semibold text-[#15231f]">{m.title}</p>
-                    <p className="text-[11px] text-[#68766e] mt-0.5 tabular-nums">{formatShortDate(m.scheduledAt)} · {m.format}</p>
+                  <div key={m.id} className="border-t border-[#e0e0e0] pt-2.5 first:border-t-0 first:pt-0">
+                    <p className="text-xs font-semibold text-[#212121]">{m.title}</p>
+                    <p className="text-[11px] text-[#6e6c69] mt-0.5 tabular-nums">{formatShortDate(m.scheduledAt)} · {m.format}</p>
                   </div>
                 ))}
               </div>
@@ -839,8 +839,8 @@ export function ActivityFeedView() {
             onClick={() => setFilterType(t)}
             className={`px-3 py-1.5 text-xs font-semibold rounded-[7px] border transition-colors cursor-pointer ${
               filterType === t
-                ? 'border-[#dbe8d6] bg-[#edf4e8] text-[#174c3b]'
-                : 'border-[#dce5dc] bg-white text-[#53615a] hover:text-[#15231f] hover:bg-[#f3f5f1]'
+                ? 'border-[#e6c8bf] bg-[#f8ece8] text-[#b7472a]'
+                : 'border-[#e0e0e0] bg-white text-[#505050] hover:text-[#212121] hover:bg-[#eeece9]'
             }`}
           >
             {t}
@@ -848,21 +848,21 @@ export function ActivityFeedView() {
         ))}
       </div>
 
-      <div className="border border-[#dce5dc] rounded-[9px] bg-white divide-y divide-[#dfe6e1]">
+      <div className="border border-[#e0e0e0] rounded-[9px] bg-white divide-y divide-[#e0e0e0]">
         {filtered.map((item) => (
-          <div key={item.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-[#f5f7f5] transition-colors">
+          <div key={item.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 hover:bg-[#f7f5f2] transition-colors">
             <div className="min-w-0">
-              <p className="text-xs text-[#15231f]">
-                <span className="font-bold text-[#174c3b]">{item.action}</span>
-                <span className="text-[#88a98e] mx-2">·</span>
+              <p className="text-xs text-[#212121]">
+                <span className="font-bold text-[#b7472a]">{item.action}</span>
+                <span className="text-[#b3b1ae] mx-2">·</span>
                 <span className="font-semibold">{item.entityName}</span>
-                <span className="text-[#68766e] ml-2 font-mono text-[11px]">{item.entityType}</span>
+                <span className="text-[#6e6c69] ml-2 font-mono text-[11px]">{item.entityType}</span>
               </p>
-              <p className="text-xs text-[#53615a] mt-0.5">{item.details}</p>
+              <p className="text-xs text-[#505050] mt-0.5">{item.details}</p>
             </div>
             <div className="text-left sm:text-right shrink-0">
-              <p className="text-xs font-semibold text-[#344b39]">{item.actorName}</p>
-              <p className="text-[11px] text-[#68766e] tabular-nums">{formatShortDate(item.createdAt)}</p>
+              <p className="text-xs font-semibold text-[#35322e]">{item.actorName}</p>
+              <p className="text-[11px] text-[#6e6c69] tabular-nums">{formatShortDate(item.createdAt)}</p>
             </div>
           </div>
         ))}

@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useCrm } from '../../store/crm-context';
+import { DocumentSection } from '../documents/DocumentSection';
 import { formatCurrency } from '../../lib/crm-logic';
 import {
   EmptyState,
@@ -52,17 +53,17 @@ export function ActiveClientsView({
       <PageHeader breadcrumb={meta.crumb} title={meta.title} description={meta.desc} />
 
       {mode === 'renewals' && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y sm:divide-y-0 sm:divide-x divide-[#dce5dc] mb-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 border border-[#e0e0e0] rounded-md bg-[#ffffff] divide-y sm:divide-y-0 sm:divide-x divide-[#e0e0e0] mb-6">
           <div className="p-5">
-            <p className="text-xs text-[#53615a]">New Client Revenue (Won)</p>
+            <p className="text-xs text-[#505050]">New Client Revenue (Won)</p>
             <p className="font-mono text-2xl font-semibold mt-1 tabular-nums">{formatCurrency(newClientWon)}</p>
           </div>
           <div className="p-5">
-            <p className="text-xs text-[#53615a]">Client Expansion Revenue (Won)</p>
-            <p className="font-mono text-2xl font-semibold mt-1 tabular-nums text-[#174c3b]">{formatCurrency(expansionWon)}</p>
+            <p className="text-xs text-[#505050]">Client Expansion Revenue (Won)</p>
+            <p className="font-mono text-2xl font-semibold mt-1 tabular-nums text-[#b7472a]">{formatCurrency(expansionWon)}</p>
           </div>
           <div className="p-5">
-            <p className="text-xs text-[#53615a]">Active Expansion Pipeline</p>
+            <p className="text-xs text-[#505050]">Active Expansion Pipeline</p>
             <p className="font-mono text-2xl font-semibold mt-1 tabular-nums">
               {formatCurrency(expansionOpps.filter((o) => o.stage !== 'Won' && o.stage !== 'Lost').reduce((s, o) => s + o.estimatedValue, 0))}
             </p>
@@ -80,13 +81,13 @@ export function ActiveClientsView({
             const contractTotal = contracts.reduce((s, c) => s + c.value, 0);
             const owner = state.teamMembers.find((m) => m.id === comp.accountOwnerId);
             return (
-              <div key={comp.id} className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-5 space-y-4 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#dce5dc] pb-3">
+              <div key={comp.id} className="border border-[#e0e0e0] rounded-md bg-[#ffffff] p-5 space-y-4 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#e0e0e0] pb-3">
                   <div>
-                    <button type="button" onClick={() => onOpenCompany(comp.id)} className="font-display text-base font-semibold text-[#15231f] hover:text-[#174c3b] cursor-pointer">
+                    <button type="button" onClick={() => onOpenCompany(comp.id)} className="font-display text-base font-semibold text-[#212121] hover:text-[#b7472a] cursor-pointer">
                       {comp.name}
                     </button>
-                    <p className="text-[#53615a] mt-0.5">{comp.industry} · {comp.country} · Owner: {owner?.fullName}</p>
+                    <p className="text-[#505050] mt-0.5">{comp.industry} · {comp.country} · Owner: {owner?.fullName}</p>
                   </div>
                   <div className="flex items-center gap-3">
                     {ca && <StatusText label={ca.healthStatus} tone={statusToneForStage(ca.healthStatus)} />}
@@ -130,12 +131,22 @@ export function ActiveClientsView({
                   </div>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  <div><p className="text-[#68766e]">Active Contract Value</p><p className="font-mono text-sm mt-0.5 text-[#15231f]">{formatCurrency(contractTotal)}</p></div>
-                  <div><p className="text-[#68766e]">Renewal Date</p><p className="font-mono text-sm mt-0.5">{ca?.renewalDate || '—'}</p></div>
-                  <div><p className="text-[#68766e]">Maintenance / Expansion Est.</p><p className="font-mono text-sm mt-0.5">{formatCurrency((ca?.maintenanceOpportunityValue || 0) + (ca?.expansionOpportunityValue || 0))}</p></div>
-                  <div><p className="text-[#68766e]">Satisfaction Score</p><p className="font-mono text-sm mt-0.5 text-[#174c3b]">{ca ? `${ca.satisfactionScore} / 10` : '—'}</p></div>
+                  <div><p className="text-[#6e6c69]">Active Contract Value</p><p className="font-mono text-sm mt-0.5 text-[#212121]">{formatCurrency(contractTotal)}</p></div>
+                  <div><p className="text-[#6e6c69]">Renewal Date</p><p className="font-mono text-sm mt-0.5">{ca?.renewalDate || '—'}</p></div>
+                  <div><p className="text-[#6e6c69]">Maintenance / Expansion Est.</p><p className="font-mono text-sm mt-0.5">{formatCurrency((ca?.maintenanceOpportunityValue || 0) + (ca?.expansionOpportunityValue || 0))}</p></div>
+                  <div><p className="text-[#6e6c69]">Satisfaction Score</p><p className="font-mono text-sm mt-0.5 text-[#b7472a]">{ca ? `${ca.satisfactionScore} / 10` : '—'}</p></div>
                 </div>
-                {ca?.feedbackNotes && <p className="text-[#344b39] leading-relaxed">{ca.feedbackNotes}</p>}
+                {ca?.feedbackNotes && <p className="text-[#35322e] leading-relaxed">{ca.feedbackNotes}</p>}
+                <div className="pt-3 border-t border-[#e0e0e0]">
+                  <DocumentSection
+                    moduleType="client"
+                    entityId={ca?.id || comp.id}
+                    entityLabel={comp.name}
+                    companyId={comp.id}
+                    title="Client & Contract Documents"
+                    compact
+                  />
+                </div>
               </div>
             );
           })}
@@ -165,33 +176,33 @@ export function ProjectHandoverView() {
             const opp = state.opportunities.find((o) => o.id === h.opportunityId);
             const completed = h.checklist.filter((i) => i.completed).length;
             return (
-              <div key={h.id} className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-5 space-y-4 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#dce5dc] pb-3">
+              <div key={h.id} className="border border-[#e0e0e0] rounded-md bg-[#ffffff] p-5 space-y-4 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#e0e0e0] pb-3">
                   <div>
-                    <h2 className="font-display text-base font-semibold text-[#15231f]">{comp?.name} — {opp?.title}</h2>
-                    <p className="text-[#68766e] font-mono mt-0.5">{h.timeline} · Checklist {completed}/{h.checklist.length} complete</p>
+                    <h2 className="font-display text-base font-semibold text-[#212121]">{comp?.name} — {opp?.title}</h2>
+                    <p className="text-[#6e6c69] font-mono mt-0.5">{h.timeline} · Checklist {completed}/{h.checklist.length} complete</p>
                   </div>
                   <select
                     aria-label="Handover status"
                     value={h.status}
                     onChange={(e) => updateHandover(h.id, { status: e.target.value as typeof h.status })}
-                    className="px-2.5 py-1.5 text-xs bg-[#f5f7f5] border border-[#dce5dc] rounded text-[#15231f]"
+                    className="px-2.5 py-1.5 text-xs bg-[#f7f5f2] border border-[#e0e0e0] rounded text-[#212121]"
                   >
                     {['Draft', 'Pending Acceptance', 'Accepted', 'In Delivery'].map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
 
                 <div className="grid md:grid-cols-3 gap-4">
-                  <div><p className="text-[#68766e] mb-1">Business Objectives</p><p className="text-[#15231f]">{h.objectives || '—'}</p></div>
-                  <div><p className="text-[#68766e] mb-1">Approved Scope &amp; Deliverables</p><p className="text-[#15231f]">{h.deliverables || h.finalScope || '—'}</p></div>
-                  <div><p className="text-[#68766e] mb-1">Commercial Commitments</p><p className="text-[#174c3b]">{h.commercialCommitments || '—'}</p></div>
+                  <div><p className="text-[#6e6c69] mb-1">Business Objectives</p><p className="text-[#212121]">{h.objectives || '—'}</p></div>
+                  <div><p className="text-[#6e6c69] mb-1">Approved Scope &amp; Deliverables</p><p className="text-[#212121]">{h.deliverables || h.finalScope || '—'}</p></div>
+                  <div><p className="text-[#6e6c69] mb-1">Commercial Commitments</p><p className="text-[#b7472a]">{h.commercialCommitments || '—'}</p></div>
                 </div>
 
-                <div className="border-t border-[#dce5dc] pt-4">
-                  <p className="font-semibold text-[#15231f] mb-2.5">Delivery Acceptance Checklist</p>
+                <div className="border-t border-[#e0e0e0] pt-4">
+                  <p className="font-semibold text-[#212121] mb-2.5">Delivery Acceptance Checklist</p>
                   <div className="space-y-2">
                     {h.checklist.map((item) => (
-                      <label key={item.id} className="flex items-center gap-2.5 cursor-pointer text-[#344b39]">
+                      <label key={item.id} className="flex items-center gap-2.5 cursor-pointer text-[#35322e]">
                         <input
                           type="checkbox"
                           checked={item.completed}
@@ -202,12 +213,22 @@ export function ProjectHandoverView() {
                               ),
                             })
                           }
-                          className="accent-[#174c3b]"
+                          className="accent-[#b7472a]"
                         />
-                        <span className={item.completed ? 'line-through text-[#68766e]' : ''}>{item.label}</span>
+                        <span className={item.completed ? 'line-through text-[#6e6c69]' : ''}>{item.label}</span>
                       </label>
                     ))}
                   </div>
+                </div>
+                <div className="pt-3 border-t border-[#e0e0e0]">
+                  <DocumentSection
+                    moduleType="handover"
+                    entityId={h.id}
+                    entityLabel={`${comp?.name || 'Client'} — ${opp?.title || 'Handover'}`}
+                    companyId={h.companyId}
+                    title="Handover & Delivery Documents"
+                    compact
+                  />
                 </div>
               </div>
             );

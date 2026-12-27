@@ -213,28 +213,28 @@ export function buildInvitationEmailContent(input: InvitationEmailInput): {
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>${escapeHtml(subject)}</title>
   </head>
-  <body style="margin:0;padding:0;background-color:#f5f7f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Montserrat,Roboto,Helvetica,Arial,sans-serif;color:#15231f;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f5f7f5;padding:32px 16px;">
+  <body style="margin:0;padding:0;background-color:#f7f5f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Montserrat,Roboto,Helvetica,Arial,sans-serif;color:#212121;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f7f5f2;padding:32px 16px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #dce5dc;border-radius:12px;overflow:hidden;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e0e0e0;border-radius:12px;overflow:hidden;">
             <tr>
-              <td style="padding:24px 32px;border-bottom:1px solid #edf2ed;background-color:#fafcfa;">
-                <span style="font-size:20px;font-weight:800;letter-spacing:-0.03em;color:#174c3b;">ranfurly<span style="color:#c9ee73;">.</span></span>
-                <span style="float:right;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#68766e;line-height:26px;">Private Internal Workspace</span>
+              <td style="padding:24px 32px;border-bottom:1px solid #eeece9;background-color:#faf9f7;">
+                <span style="font-size:20px;font-weight:800;letter-spacing:-0.03em;color:#b7472a;">ranfurly<span style="color:#d9765e;">.</span></span>
+                <span style="float:right;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#6e6c69;line-height:26px;">Private Internal Workspace</span>
               </td>
             </tr>
             <tr>
               <td style="padding:32px;">
-                <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#174c3b;">Invitation-Only Access</p>
-                <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#15231f;">Welcome to RanFurly Systems CRM</h1>
-                <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#415048;">
+                <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#b7472a;">Invitation-Only Access</p>
+                <h1 style="margin:0 0 16px;font-size:24px;font-weight:700;letter-spacing:-0.02em;color:#212121;">Welcome to RanFurly Systems CRM</h1>
+                <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#3d3a36;">
                   Hi ${safeName},<br /><br />
                   ${safeInviter} has invited you to join the RanFurly Systems CRM &amp; Business Development Platform.
                 </p>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f5f7f5;border:1px solid #dce5dc;border-radius:8px;margin-bottom:24px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f7f5f2;border:1px solid #e0e0e0;border-radius:8px;margin-bottom:24px;">
                   <tr>
-                    <td style="padding:14px 18px;font-size:13px;line-height:1.7;color:#33423b;">
+                    <td style="padding:14px 18px;font-size:13px;line-height:1.7;color:#35322e;">
                       <strong>Assigned Role:</strong> ${safeRole}<br />
                       <strong>Department:</strong> ${safeDept}<br />
                       <strong>Authorized Email:</strong> ${safeEmail}<br />
@@ -244,24 +244,24 @@ export function buildInvitationEmailContent(input: InvitationEmailInput): {
                 </table>
                 <table role="presentation" cellspacing="0" cellpadding="0" style="margin-bottom:24px;">
                   <tr>
-                    <td style="border-radius:8px;background-color:#174c3b;">
+                    <td style="border-radius:8px;background-color:#b7472a;">
                       <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:13px 26px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">
                         Accept Invitation &amp; Sign in with Google
                       </a>
                     </td>
                   </tr>
                 </table>
-                <p style="margin:0 0 16px;font-size:12px;line-height:1.6;color:#5a6961;">
+                <p style="margin:0 0 16px;font-size:12px;line-height:1.6;color:#575552;">
                   For your security, this single-use link only activates access when you sign in with the exact verified Google account (<strong>${safeEmail}</strong>) before the expiration date. Do not forward this email.
                 </p>
-                <p style="margin:0;font-size:11px;line-height:1.5;color:#68766e;word-break:break-all;">
+                <p style="margin:0;font-size:11px;line-height:1.5;color:#6e6c69;word-break:break-all;">
                   If the button does not work, copy and paste this link into your browser:<br />
-                  <a href="${safeUrl}" style="color:#174c3b;">${safeUrl}</a>
+                  <a href="${safeUrl}" style="color:#b7472a;">${safeUrl}</a>
                 </p>
               </td>
             </tr>
             <tr>
-              <td style="padding:18px 32px;background-color:#fafcfa;border-top:1px solid #edf2ed;font-size:11px;color:#68766e;">
+              <td style="padding:18px 32px;background-color:#faf9f7;border-top:1px solid #eeece9;font-size:11px;color:#6e6c69;">
                 RanFurly Systems, Inc. &middot; Internal Security Notice<br />
                 If you were not expecting this invitation, you may safely ignore this email.
               </td>

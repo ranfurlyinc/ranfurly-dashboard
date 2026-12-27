@@ -5,78 +5,91 @@
   --font-sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Official RanFurly Brand Tokens — extracted directly from https://www.ranfurly.us/ */
-  --color-brand: #174c3b;
-  --color-brand-hover: #0f392b;
-  --color-brand-deep: #0b3024;
-  --color-brand-accent: #c9ee73;
-  --color-brand-accent-hover: #d8f89b;
-  --color-brand-tint: #edf4e8;
+  /* Official RanFurly Brand Tokens — imported directly from https://www.ranfurly.us/ */
+  --color-brand: #b7472a;
+  --color-brand-hover: #963820;
+  --color-brand-deep: #1f1e1c;
+  --color-brand-accent: #c24b2e;
+  --color-brand-accent-hover: #d25d40;
+  --color-brand-tint: #f8ece8;
 
-  --color-canvas: #f5f7f5;
+  --color-canvas: #f7f5f2;
   --color-sidebar: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-secondary: #eef3ed;
-  --color-surface-subtle: #f3f5f1;
-  --color-surface-input: #fbfcfb;
+  --color-surface-secondary: #eeece9;
+  --color-surface-subtle: #eeece9;
+  --color-surface-input: #faf9f7;
 
-  --color-line: #dfe6e1;
-  --color-line-card: #dce5dc;
-  --color-line-input: #d6e0d9;
-  --color-line-strong: #c9d8c7;
-  --color-line-focus: #88a98e;
+  --color-line: #e0e0e0;
+  --color-line-card: #e0e0e0;
+  --color-line-input: #d6d3cf;
+  --color-line-strong: #d4d0cb;
+  --color-line-focus: #b3b1ae;
 
-  --color-ink: #15231f;
-  --color-ink-secondary: #344b39;
-  --color-ink-muted: #53615a;
-  --color-ink-dim: #68766e;
+  --color-ink: #212121;
+  --color-ink-secondary: #35322e;
+  --color-ink-muted: #505050;
+  --color-ink-dim: #6e6c69;
 
-  /* Semantic & Pillar Accents (from ranfurly.us CSS) */
-  --color-semantic-success: #174c3b;
-  --color-semantic-warning: #806c42;
-  --color-semantic-danger: #9a3c35;
-  --color-semantic-info: #466b74;
-  --color-pillar-1: #86ae58;
-  --color-pillar-2: #83b9a5;
-  --color-pillar-3: #82a7d0;
-  --color-pillar-4: #bb9c7e;
-  --color-pillar-5: #b59dc9;
+  /* Harmonized Semantic & Chart Accents */
+  --color-semantic-success: #2f684e;
+  --color-semantic-warning: #8a6128;
+  --color-semantic-danger: #9a2f2a;
+  --color-semantic-info: #465f6e;
+  --color-pillar-1: #b7472a;
+  --color-pillar-2: #35322e;
+  --color-pillar-3: #6f8591;
+  --color-pillar-4: #8a6128;
+  --color-pillar-5: #5f7d6e;
 }
 
 :root {
   color-scheme: light;
-  /* Exact ranfurly.us CSS custom properties */
-  --ink: #15231f;
-  --muted: #53615a;
-  --paper: #f5f7f5;
+  /* Exact live https://www.ranfurly.us/ CSS custom properties */
+  --charcoal: #212121;
+  --slate: #757575;
+  --orange: #b7472a;
+  --orange-hover: #963820;
+  --light-gray: #e0e0e0;
+  --warm-paper: #f7f5f2;
+  --ink: var(--charcoal);
+  --muted: #505050;
+  --paper: var(--warm-paper);
   --white: #ffffff;
-  --line: #dfe6e1;
-  --green: #174c3b;
-  --lime: #c9ee73;
+  --line: var(--light-gray);
+  --accent: var(--orange);
+  --accent-hover: var(--orange-hover);
+  --home-surface: var(--warm-paper);
+  --home-tint: #eeece9;
+  --home-card: #ffffff;
+  --home-border: var(--light-gray);
+  --home-text: var(--charcoal);
+  --home-muted: #505050;
   --sans: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --display: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* Semantic CRM tokens */
-  --rf-brand-primary: #174c3b;
-  --rf-brand-primary-hover: #0f392b;
-  --rf-brand-secondary: #0b3024;
-  --rf-brand-accent: #c9ee73;
-  --rf-bg-page: #f5f7f5;
+  /* Semantic CRM tokens mapped to live ranfurly.us palette */
+  --rf-brand-primary: #b7472a;
+  --rf-brand-primary-hover: #963820;
+  --rf-brand-secondary: #1f1e1c;
+  --rf-brand-accent: #c24b2e;
+  --rf-brand-soft: #f8ece8;
+  --rf-bg-page: #f7f5f2;
   --rf-surface-primary: #ffffff;
-  --rf-surface-secondary: #eef3ed;
+  --rf-surface-secondary: #eeece9;
   --rf-surface-elevated: #ffffff;
-  --rf-text-primary: #15231f;
-  --rf-text-secondary: #53615a;
-  --rf-text-muted: #68766e;
-  --rf-border-default: #dce5dc;
-  --rf-border-subtle: #dfe6e1;
-  --rf-success: #174c3b;
-  --rf-warning: #806c42;
-  --rf-error: #9a3c35;
-  --rf-info: #466b74;
-  --rf-shadow-card-hover: 0 12px 28px #1c312714;
-  --rf-shadow-popover: 0 10px 24px #1d372712;
-  --rf-focus-ring: 0 0 0 3px #174c3b14;
+  --rf-text-primary: #212121;
+  --rf-text-secondary: #505050;
+  --rf-text-muted: #6e6c69;
+  --rf-border-default: #e0e0e0;
+  --rf-border-subtle: #e0e0e0;
+  --rf-success: #2f684e;
+  --rf-warning: #8a6128;
+  --rf-error: #9a2f2a;
+  --rf-info: #465f6e;
+  --rf-shadow-card-hover: 0 12px 28px rgba(33, 33, 33, 0.08);
+  --rf-shadow-popover: 0 10px 24px rgba(23, 22, 21, 0.09);
+  --rf-focus-ring: 0 0 0 3px rgba(183, 71, 42, 0.14);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -103,7 +116,7 @@ h1, h2, h3, h4, .font-display {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle light scrollbars matching ranfurly.us palette */
+/* Subtle light scrollbars matching ranfurly.us warm stone palette */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -114,12 +127,12 @@ h1, h2, h3, h4, .font-display {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd6ce;
+  background: #d2cec8;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #adc39f;
+  background: #b3b1ae;
 }
 
 /* Subtle compositor-only motion */
@@ -136,12 +149,12 @@ h1, h2, h3, h4, .font-display {
   animation: rf-fade-in 160ms var(--ease-out-expo) backwards;
 }
 
-/* Subtle architectural grid inspired by ranfurly.us hero section */
+/* Subtle architectural grid inspired by live ranfurly.us hero section */
 .rf-hero-grid {
-  background-color: #eef3ed;
+  background-color: #f7f5f2;
   background-image:
-    linear-gradient(to right, rgba(23, 76, 59, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(23, 76, 59, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(33, 33, 33, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(33, 33, 33, 0.04) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
@@ -165,19 +178,19 @@ h1, h2, h3, h4, .font-display {
   #root,
   main {
     background: #ffffff !important;
-    color: #15231f !important;
+    color: #212121 !important;
     height: auto !important;
     overflow: visible !important;
   }
   .print-sheet {
     background: #ffffff !important;
-    color: #15231f !important;
+    color: #212121 !important;
     border: none !important;
     box-shadow: none !important;
     padding: 0 !important;
   }
   .print-sheet * {
-    color: #15231f !important;
-    border-color: #dfe6e1 !important;
+    color: #212121 !important;
+    border-color: #e0e0e0 !important;
   }
 }

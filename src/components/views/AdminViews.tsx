@@ -45,16 +45,16 @@ function statusPillClasses(status: string): string {
   switch (status) {
     case 'Active':
     case 'Accepted':
-      return 'bg-[#edf4e8] border-[#c9d8c7] text-[#174c3b]';
+      return 'bg-[#f8ece8] border-[#d4d0cb] text-[#b7472a]';
     case 'Pending':
     case 'Invited':
-      return 'bg-[#f8f4e9] border-[#e7dfc9] text-[#806c42]';
+      return 'bg-[#f8f2e6] border-[#e5d7bd] text-[#8a6128]';
     case 'Suspended':
     case 'Expired':
-      return 'bg-[#edf3f5] border-[#cbdce1] text-[#466b74]';
+      return 'bg-[#edf1f4] border-[#c9d4dc] text-[#465f6e]';
     case 'Revoked':
     default:
-      return 'bg-[#fbf1f0] border-[#e6c2be] text-[#9a3c35]';
+      return 'bg-[#fbf1f0] border-[#e6c2be] text-[#9a2f2a]';
   }
 }
 
@@ -198,11 +198,11 @@ export function AdminTeamView() {
       />
 
       {emailProviderStatus === 'configured' ? (
-        <div className="flex items-start justify-between gap-3 p-4 rounded-[9px] bg-[#edf4e8] border border-[#c9d8c7] text-xs text-[#2b4d37]">
+        <div className="flex items-start justify-between gap-3 p-4 rounded-[9px] bg-[#f8ece8] border border-[#d4d0cb] text-xs text-[#35322e]">
           <div className="flex items-start gap-3">
-            <Check className="w-4 h-4 text-[#174c3b] shrink-0 mt-0.5" />
+            <Check className="w-4 h-4 text-[#b7472a] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-bold text-[#15231f]">Automated email delivery is active</p>
+              <p className="font-bold text-[#212121]">Automated email delivery is active</p>
               <p className="leading-relaxed">
                 Invitation emails are sent automatically through the server-side Resend endpoint when you invite or resend. Raw tokens are never stored in Firestore—a one-time copy link is also shown immediately as a backup.
               </p>
@@ -211,17 +211,17 @@ export function AdminTeamView() {
           <button
             type="button"
             onClick={() => void refreshEmailProviderStatus()}
-            className="shrink-0 px-2.5 py-1 rounded-[6px] border border-[#b9ccb8] bg-white/80 text-[#174c3b] text-[11px] font-semibold hover:bg-white cursor-pointer"
+            className="shrink-0 px-2.5 py-1 rounded-[6px] border border-[#cfcbc5] bg-white/80 text-[#b7472a] text-[11px] font-semibold hover:bg-white cursor-pointer"
           >
             Re-check
           </button>
         </div>
       ) : (
-        <div className="flex items-start justify-between gap-3 p-4 rounded-[9px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230]">
+        <div className="flex items-start justify-between gap-3 p-4 rounded-[9px] bg-[#f8f2e6] border border-[#e5d7bd] text-xs text-[#61441b]">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-4 h-4 text-[#806c42] shrink-0 mt-0.5" />
+            <AlertTriangle className="w-4 h-4 text-[#8a6128] shrink-0 mt-0.5" />
             <div className="space-y-1">
-              <p className="font-bold text-[#15231f]">
+              <p className="font-bold text-[#212121]">
                 {emailProviderStatus === 'checking'
                   ? 'Checking automated email delivery...'
                   : 'Automated email delivery is ready — add your RESEND_API_KEY'}
@@ -234,7 +234,7 @@ export function AdminTeamView() {
           <button
             type="button"
             onClick={() => void refreshEmailProviderStatus()}
-            className="shrink-0 px-2.5 py-1 rounded-[6px] border border-[#ddd1b2] bg-white/80 text-[#615230] text-[11px] font-semibold hover:bg-white cursor-pointer"
+            className="shrink-0 px-2.5 py-1 rounded-[6px] border border-[#dac8a3] bg-white/80 text-[#61441b] text-[11px] font-semibold hover:bg-white cursor-pointer"
           >
             Re-check
           </button>
@@ -244,20 +244,19 @@ export function AdminTeamView() {
       {/* Summary KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
-          { label: 'Active Users', value: managedUsers.filter((m) => resolveAccountStatus(m) === 'Active').length, accent: '#174c3b' },
-          { label: 'Pending Invites', value: pendingInviteCount, accent: '#806c42' },
-          { label: 'Suspended / Revoked', value: managedUsers.filter((m) => ['Suspended', 'Revoked'].includes(resolveAccountStatus(m))).length, accent: '#9a3c35' },
-          { label: 'Legacy Review', value: legacyUsers.length, accent: '#466b74' },
+          { label: 'Active Users', value: managedUsers.filter((m) => resolveAccountStatus(m) === 'Active').length, color: 'text-[#2f684e]' },
+          { label: 'Pending Invites', value: pendingInviteCount, color: 'text-[#8a6128]' },
+          { label: 'Suspended / Revoked', value: managedUsers.filter((m) => ['Suspended', 'Revoked'].includes(resolveAccountStatus(m))).length, color: 'text-[#9a2f2a]' },
+          { label: 'Legacy Review', value: legacyUsers.length, color: 'text-[#465f6e]' },
         ].map((item) => (
           <div
             key={item.label}
-            className="bg-white border border-[#dce5dc] rounded-[9px] p-4 border-t-2"
-            style={{ borderTopColor: item.accent }}
+            className="bg-white border border-[#e0e0e0] rounded-[10px] p-4"
           >
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#68766e]">
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#6e6c69]">
               {item.label}
             </p>
-            <p className="font-display text-2xl font-bold text-[#15231f] mt-1 tabular-nums">
+            <p className={`font-display text-2xl font-bold mt-1 tabular-nums ${item.color}`}>
               {item.value}
             </p>
           </div>
@@ -265,7 +264,7 @@ export function AdminTeamView() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-1.5 border-b border-[#dfe6e1]">
+      <div className="flex items-center gap-1.5 border-b border-[#e0e0e0]">
         {[
           { id: 'users' as const, label: `Team Members (${managedUsers.length})` },
           { id: 'invitations' as const, label: `Invitations (${invitations.length})` },
@@ -279,8 +278,8 @@ export function AdminTeamView() {
             onClick={() => setActiveTab(tab.id)}
             className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === tab.id
-                ? 'border-[#174c3b] text-[#174c3b]'
-                : 'border-transparent text-[#53615a] hover:text-[#15231f]'
+                ? 'border-[#b7472a] text-[#b7472a]'
+                : 'border-transparent text-[#505050] hover:text-[#212121]'
             }`}
           >
             {tab.label}
@@ -290,9 +289,9 @@ export function AdminTeamView() {
 
       {/* Users Table */}
       {activeTab === 'users' && (
-        <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+        <div className="border border-[#e0e0e0] rounded-[9px] bg-white overflow-x-auto">
           <table className="w-full text-xs min-w-[820px]">
-            <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+            <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
               <tr>
                 <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Member</th>
                 <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Department</th>
@@ -303,10 +302,10 @@ export function AdminTeamView() {
                 <th className="text-right font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#dfe6e1]">
+            <tbody className="divide-y divide-[#e0e0e0]">
               {managedUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-[#68766e]">
+                  <td colSpan={7} className="px-4 py-8 text-center text-[#6e6c69]">
                     No active team members yet. Invite your first team member to grant access.
                   </td>
                 </tr>
@@ -315,16 +314,16 @@ export function AdminTeamView() {
                   const status = resolveAccountStatus(m);
                   const isSelf = m.uid === currentUser.uid;
                   return (
-                    <tr key={m.id} className="hover:bg-[#eef3ed]/60">
+                    <tr key={m.id} className="hover:bg-[#eeece9]/60">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#15231f]">
-                          {m.fullName} {isSelf && <span className="text-[10px] font-bold text-[#174c3b] ml-1">(You)</span>}
+                        <p className="font-semibold text-[#212121]">
+                          {m.fullName} {isSelf && <span className="text-[10px] font-bold text-[#b7472a] ml-1">(You)</span>}
                         </p>
-                        <p className="text-[11px] text-[#68766e]">{m.emailNormalized || m.email || m.uid}</p>
+                        <p className="text-[11px] text-[#6e6c69]">{m.emailNormalized || m.email || m.uid}</p>
                       </td>
-                      <td className="px-3 py-3 text-[#53615a]">
+                      <td className="px-3 py-3 text-[#505050]">
                         <p>{m.department || '—'}</p>
-                        {m.title && <p className="text-[11px] text-[#68766e]">{m.title}</p>}
+                        {m.title && <p className="text-[11px] text-[#6e6c69]">{m.title}</p>}
                       </td>
                       <td className="px-3 py-3">
                         <span className={`inline-flex px-2 py-0.5 rounded-[5px] border text-[10.5px] font-bold ${statusPillClasses(status)}`}>
@@ -337,17 +336,17 @@ export function AdminTeamView() {
                           value={m.role}
                           disabled={isSelf}
                           onChange={(e) => void updateTeamMemberRole(m.id, e.target.value as UserRole)}
-                          className="px-2 py-1 text-[11px] bg-[#fbfcfb] border border-[#d6e0d9] rounded-[6px] text-[#15231f] font-medium disabled:opacity-60"
+                          className="px-2 py-1 text-[11px] bg-[#faf9f7] border border-[#d6d3cf] rounded-[6px] text-[#212121] font-medium disabled:opacity-60"
                         >
                           {ALL_USER_ROLES.map((r) => (
                             <option key={r} value={r}>{r}</option>
                           ))}
                         </select>
                       </td>
-                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(m.lastLoginAt)}</td>
-                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">
+                      <td className="px-3 py-3 text-[#505050] whitespace-nowrap">{formatShortDate(m.lastLoginAt)}</td>
+                      <td className="px-3 py-3 text-[#505050] whitespace-nowrap">
                         <p>{formatShortDate(m.acceptedAt || m.createdAt)}</p>
-                        {m.acceptedAt && <p className="text-[10px] text-[#68766e]">Accepted</p>}
+                        {m.acceptedAt && <p className="text-[10px] text-[#6e6c69]">Accepted</p>}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                         {!isSelf && status === 'Active' && (
@@ -362,7 +361,7 @@ export function AdminTeamView() {
                                 onConfirm: () => suspendTeamMember(m.id),
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#cbdce1] bg-[#edf3f5] text-[#466b74] text-[11px] font-semibold hover:bg-[#dce8ec] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#c9d4dc] bg-[#edf1f4] text-[#465f6e] text-[11px] font-semibold hover:bg-[#d8e0e6] cursor-pointer"
                           >
                             <Ban className="w-3 h-3" />
                             <span>Suspend</span>
@@ -372,7 +371,7 @@ export function AdminTeamView() {
                           <button
                             type="button"
                             onClick={() => void reactivateTeamMember(m.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#c9d8c7] bg-[#edf4e8] text-[#174c3b] text-[11px] font-semibold hover:bg-[#dbe8d6] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#d4d0cb] bg-[#f8ece8] text-[#b7472a] text-[11px] font-semibold hover:bg-[#e6c8bf] cursor-pointer"
                           >
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Reactivate</span>
@@ -390,7 +389,7 @@ export function AdminTeamView() {
                                 onConfirm: () => revokeTeamMember(m.id),
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a3c35] text-[11px] font-semibold hover:bg-[#f5e1df] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a2f2a] text-[11px] font-semibold hover:bg-[#f6dedc] cursor-pointer"
                           >
                             <UserX className="w-3 h-3" />
                             <span>Revoke</span>
@@ -408,9 +407,9 @@ export function AdminTeamView() {
 
       {/* Invitations Table */}
       {activeTab === 'invitations' && (
-        <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+        <div className="border border-[#e0e0e0] rounded-[9px] bg-white overflow-x-auto">
           <table className="w-full text-xs min-w-[860px]">
-            <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+            <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
               <tr>
                 <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Invitee</th>
                 <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Assigned Role</th>
@@ -422,10 +421,10 @@ export function AdminTeamView() {
                 <th className="text-right font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#dfe6e1]">
+            <tbody className="divide-y divide-[#e0e0e0]">
               {invitations.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-[#68766e]">
+                  <td colSpan={8} className="px-4 py-8 text-center text-[#6e6c69]">
                     No invitations created yet. Click <strong>Invite Member</strong> to issue a secure single-use invitation.
                   </td>
                 </tr>
@@ -433,39 +432,39 @@ export function AdminTeamView() {
                 invitations.map((inv) => {
                   const effStatus = getEffectiveInvitationStatus(inv.status, inv.expiresAt);
                   return (
-                    <tr key={inv.id} className="hover:bg-[#eef3ed]/60">
+                    <tr key={inv.id} className="hover:bg-[#eeece9]/60">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#15231f]">{inv.fullName}</p>
-                        <p className="text-[11px] text-[#68766e]">{inv.emailNormalized}</p>
+                        <p className="font-semibold text-[#212121]">{inv.fullName}</p>
+                        <p className="text-[11px] text-[#6e6c69]">{inv.emailNormalized}</p>
                       </td>
-                      <td className="px-3 py-3 text-[#344b39]">
+                      <td className="px-3 py-3 text-[#35322e]">
                         <p className="font-medium">{inv.role}</p>
-                        <p className="text-[11px] text-[#68766e]">{inv.department}</p>
+                        <p className="text-[11px] text-[#6e6c69]">{inv.department}</p>
                       </td>
                       <td className="px-3 py-3">
                         <span className={`inline-flex px-2 py-0.5 rounded-[5px] border text-[10.5px] font-bold ${statusPillClasses(effStatus)}`}>
                           {effStatus}
                         </span>
                         {inv.emailDeliveryStatus === 'sent' && (
-                          <p className="text-[10px] text-[#174c3b] mt-1">Email sent</p>
+                          <p className="text-[10px] text-[#b7472a] mt-1">Email sent</p>
                         )}
                         {inv.emailDeliveryStatus === 'failed' && effStatus === 'Pending' && (
-                          <p className="text-[10px] text-[#9a3c35] mt-1">Email failed — copy link</p>
+                          <p className="text-[10px] text-[#9a2f2a] mt-1">Email failed — copy link</p>
                         )}
                         {inv.emailDeliveryStatus === 'not_configured' && effStatus === 'Pending' && (
-                          <p className="text-[10px] text-[#806c42] mt-1">Manual link copy</p>
+                          <p className="text-[10px] text-[#8a6128] mt-1">Manual link copy</p>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-[#53615a]">{inv.invitedByName}</td>
-                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(inv.createdAt)}</td>
-                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(inv.expiresAt)}</td>
-                      <td className="px-3 py-3 text-[#53615a] whitespace-nowrap">{formatShortDate(inv.acceptedAt)}</td>
+                      <td className="px-3 py-3 text-[#505050]">{inv.invitedByName}</td>
+                      <td className="px-3 py-3 text-[#505050] whitespace-nowrap">{formatShortDate(inv.createdAt)}</td>
+                      <td className="px-3 py-3 text-[#505050] whitespace-nowrap">{formatShortDate(inv.expiresAt)}</td>
+                      <td className="px-3 py-3 text-[#505050] whitespace-nowrap">{formatShortDate(inv.acceptedAt)}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
                         {(effStatus === 'Pending' || effStatus === 'Expired') && (
                           <button
                             type="button"
                             onClick={() => void handleResend(inv)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#c9d8c7] bg-[#edf4e8] text-[#174c3b] text-[11px] font-semibold hover:bg-[#dbe8d6] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#d4d0cb] bg-[#f8ece8] text-[#b7472a] text-[11px] font-semibold hover:bg-[#e6c8bf] cursor-pointer"
                           >
                             <RefreshCw className="w-3 h-3" />
                             <span>Resend</span>
@@ -483,7 +482,7 @@ export function AdminTeamView() {
                                 onConfirm: () => revokeInvitation(inv.id),
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a3c35] text-[11px] font-semibold hover:bg-[#f5e1df] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a2f2a] text-[11px] font-semibold hover:bg-[#f6dedc] cursor-pointer"
                           >
                             <Ban className="w-3 h-3" />
                             <span>Revoke</span>
@@ -502,12 +501,12 @@ export function AdminTeamView() {
       {/* Legacy Migration Review Table */}
       {activeTab === 'migration' && (
         <div className="space-y-3">
-          <div className="p-3.5 rounded-[9px] bg-[#edf3f5] border border-[#cbdce1] text-xs text-[#466b74]">
+          <div className="p-3.5 rounded-[9px] bg-[#edf1f4] border border-[#c9d4dc] text-xs text-[#465f6e]">
             These existing account records do not have explicit invitation-only approval status. They are <strong>blocked from access</strong> until an administrator explicitly approves or revokes each account.
           </div>
-          <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+          <div className="border border-[#e0e0e0] rounded-[9px] bg-white overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+              <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
                 <tr>
                   <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Account</th>
                   <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-3 py-2.5">Previous Role</th>
@@ -515,20 +514,20 @@ export function AdminTeamView() {
                   <th className="text-right font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Decision</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dfe6e1]">
+              <tbody className="divide-y divide-[#e0e0e0]">
                 {legacyUsers.map((m) => (
                   <tr key={m.id}>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-[#15231f]">{m.fullName}</p>
-                      <p className="text-[11px] text-[#68766e]">{m.emailNormalized || m.uid}</p>
+                      <p className="font-semibold text-[#212121]">{m.fullName}</p>
+                      <p className="text-[11px] text-[#6e6c69]">{m.emailNormalized || m.uid}</p>
                     </td>
-                    <td className="px-3 py-3 text-[#344b39]">{m.role}</td>
-                    <td className="px-3 py-3 text-[#53615a]">{formatShortDate(m.createdAt)}</td>
+                    <td className="px-3 py-3 text-[#35322e]">{m.role}</td>
+                    <td className="px-3 py-3 text-[#505050]">{formatShortDate(m.createdAt)}</td>
                     <td className="px-4 py-3 text-right space-x-2">
                       <button
                         type="button"
                         onClick={() => void approveLegacyMember(m.id, m.role)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#174c3b] text-white text-[11px] font-bold hover:bg-[#0f392b] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[#b7472a] text-white text-[11px] font-bold hover:bg-[#963820] cursor-pointer"
                       >
                         <ShieldCheck className="w-3 h-3" />
                         <span>Approve &amp; Activate</span>
@@ -536,7 +535,7 @@ export function AdminTeamView() {
                       <button
                         type="button"
                         onClick={() => void revokeTeamMember(m.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a3c35] text-[11px] font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] border border-[#e6c2be] bg-[#fbf1f0] text-[#9a2f2a] text-[11px] font-semibold cursor-pointer"
                       >
                         <span>Revoke</span>
                       </button>
@@ -619,7 +618,7 @@ export function AdminTeamView() {
               />
             </Field>
           </div>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setInviteOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit" disabled={submitting}>
               <Mail className="w-3.5 h-3.5" />
@@ -655,22 +654,22 @@ export function AdminTeamView() {
         {issuedLink && (
           <div className="space-y-4">
             {issuedLink.emailStatus === 'sent' ? (
-              <div className="p-3.5 rounded-[7px] bg-[#edf4e8] border border-[#c9d8c7] text-xs text-[#2b4d37] leading-relaxed">
+              <div className="p-3.5 rounded-[7px] bg-[#f8ece8] border border-[#d4d0cb] text-xs text-[#35322e] leading-relaxed">
                 <strong>Invitation email sent to {issuedLink.email}.</strong> They can open the email and sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>. You can also copy the single-use backup link below if needed.
               </div>
             ) : issuedLink.emailStatus === 'failed' ? (
-              <div className="p-3.5 rounded-[7px] bg-[#fbf1f0] border border-[#e6c2be] text-xs text-[#7d2f29] leading-relaxed">
+              <div className="p-3.5 rounded-[7px] bg-[#fbf1f0] border border-[#e6c2be] text-xs text-[#78231f] leading-relaxed">
                 <strong>Automated email delivery failed.</strong>{' '}
                 {issuedLink.emailError ? `${issuedLink.emailError} ` : ''}
                 The invitation is still active—copy and share this single-use link directly with <strong>{issuedLink.email}</strong>. It grants zero access unless they sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>.
               </div>
             ) : (
-              <div className="p-3.5 rounded-[7px] bg-[#f8f4e9] border border-[#e7dfc9] text-xs text-[#615230] leading-relaxed">
+              <div className="p-3.5 rounded-[7px] bg-[#f8f2e6] border border-[#e5d7bd] text-xs text-[#61441b] leading-relaxed">
                 <strong>No email was sent.</strong> <span className="font-mono">RESEND_API_KEY</span> is not configured on this server. Share this single-use link directly with <strong>{issuedLink.email}</strong>. It grants zero access unless they sign in with that exact verified Google account before <strong>{formatShortDate(issuedLink.expiresAt)}</strong>.
               </div>
             )}
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-bold uppercase tracking-[0.06em] text-[#53615a]">
+              <label className="block text-[11px] font-bold uppercase tracking-[0.06em] text-[#505050]">
                 Single-Use Invitation Link ({issuedLink.role})
               </label>
               <div className="flex items-center gap-2">
@@ -686,7 +685,7 @@ export function AdminTeamView() {
                 </PrimaryButton>
               </div>
             </div>
-            <div className="flex justify-end pt-4 border-t border-[#dfe6e1]">
+            <div className="flex justify-end pt-4 border-t border-[#e0e0e0]">
               <SecondaryButton onClick={() => setIssuedLink(null)}>Done</SecondaryButton>
             </div>
           </div>
@@ -735,9 +734,9 @@ export function AdminRolesView() {
         title="Roles & Permissions Matrix"
         description="Configure least-privilege access per role. Core collection authorization and Admin exclusivity are also enforced directly in Cloud Firestore security rules."
       />
-      <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+      <div className="border border-[#e0e0e0] rounded-[9px] bg-white overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+          <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
             <tr>
               <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Role</th>
               {permKeys.map(([, label]) => (
@@ -747,12 +746,12 @@ export function AdminRolesView() {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#dfe6e1]">
+          <tbody className="divide-y divide-[#e0e0e0]">
             {ALL_USER_ROLES.map((role) => {
               const resolved = resolveRolePermissions(role, state.rolePermissionOverrides);
               return (
-                <tr key={role} className="hover:bg-[#eef3ed]/60">
-                  <td className="px-4 py-3 font-semibold text-[#15231f] whitespace-nowrap">{role}</td>
+                <tr key={role} className="hover:bg-[#eeece9]/60">
+                  <td className="px-4 py-3 font-semibold text-[#212121] whitespace-nowrap">{role}</td>
                   {permKeys.map(([key, label]) => {
                     const allowed = resolved[key];
                     const locked =
@@ -765,7 +764,7 @@ export function AdminRolesView() {
                           checked={allowed}
                           disabled={locked}
                           onChange={(e) => void updateRolePermission(role, key, e.target.checked)}
-                          className="accent-[#174c3b] w-3.5 h-3.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                          className="accent-[#b7472a] w-3.5 h-3.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                         />
                       </td>
                     );
@@ -776,7 +775,7 @@ export function AdminRolesView() {
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-[#68766e] mt-3">
+      <p className="text-[11px] text-[#6e6c69] mt-3">
         System Admin permission is permanently locked to the Administrator role to prevent privilege escalation.
       </p>
     </div>
@@ -796,10 +795,10 @@ export function AdminServicesView() {
       />
       <div className="grid lg:grid-cols-3 gap-5">
         {state.serviceCategories.map((srv) => (
-          <div key={srv.id} className="border border-[#dce5dc] rounded-[9px] bg-white p-5 flex flex-col">
-            <h2 className="font-display text-sm font-bold text-[#15231f]">{srv.pillar}</h2>
-            <p className="text-xs text-[#53615a] mt-1.5 leading-relaxed">{srv.description}</p>
-            <ul className="mt-4 space-y-1.5 text-xs text-[#344b39] border-t border-[#dfe6e1] pt-4 flex-1">
+          <div key={srv.id} className="border border-[#e0e0e0] rounded-[9px] bg-white p-5 flex flex-col">
+            <h2 className="font-display text-sm font-bold text-[#212121]">{srv.pillar}</h2>
+            <p className="text-xs text-[#505050] mt-1.5 leading-relaxed">{srv.description}</p>
+            <ul className="mt-4 space-y-1.5 text-xs text-[#35322e] border-t border-[#e0e0e0] pt-4 flex-1">
               {srv.offerings.map((o) => <li key={o}>• {o}</li>)}
             </ul>
             <form
@@ -810,7 +809,7 @@ export function AdminServicesView() {
                 addServiceOffering(srv.id, value);
                 setNewItems({ ...newItems, [srv.id]: '' });
               }}
-              className="mt-4 pt-3 border-t border-[#dfe6e1] flex gap-2"
+              className="mt-4 pt-3 border-t border-[#e0e0e0] flex gap-2"
             >
               <input
                 className={inputCls}
@@ -836,9 +835,9 @@ export function AdminPipelineView() {
         title="Pipeline Configuration"
         description="Configure entry/exit criteria, default win probabilities, and expected next actions for all 14 business development stages."
       />
-      <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+      <div className="border border-[#e0e0e0] rounded-[9px] bg-white overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+          <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
             <tr>
               <th className="text-left font-medium px-4 py-2.5">#</th>
               <th className="text-left font-medium px-4 py-2.5">Stage</th>
@@ -847,16 +846,16 @@ export function AdminPipelineView() {
               <th className="text-right font-medium px-4 py-2.5">Default Prob. %</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#dfe6e1]">
+          <tbody className="divide-y divide-[#e0e0e0]">
             {state.pipelineConfig.map((s) => (
-              <tr key={s.stage} className="hover:bg-[#eef3ed]/60">
-                <td className="px-4 py-3 font-mono text-[#68766e]">{s.order}</td>
-                <td className="px-4 py-3 font-medium text-[#15231f] whitespace-nowrap">{s.stage}</td>
-                <td className="px-4 py-3 text-[#53615a]">
+              <tr key={s.stage} className="hover:bg-[#eeece9]/60">
+                <td className="px-4 py-3 font-mono text-[#6e6c69]">{s.order}</td>
+                <td className="px-4 py-3 font-medium text-[#212121] whitespace-nowrap">{s.stage}</td>
+                <td className="px-4 py-3 text-[#505050]">
                   <p>{s.entryCriteria}</p>
-                  <p className="text-[11px] text-[#68766e] mt-0.5">Exit: {s.exitCriteria}</p>
+                  <p className="text-[11px] text-[#6e6c69] mt-0.5">Exit: {s.exitCriteria}</p>
                 </td>
-                <td className="px-4 py-3 text-[#344b39] whitespace-nowrap">{s.defaultOwnerRole}</td>
+                <td className="px-4 py-3 text-[#35322e] whitespace-nowrap">{s.defaultOwnerRole}</td>
                 <td className="px-4 py-3 text-right">
                   <input
                     type="number"
@@ -865,7 +864,7 @@ export function AdminPipelineView() {
                     aria-label={`Default probability for ${s.stage}`}
                     value={s.defaultProbability}
                     onChange={(e) => updatePipelineStageConfig(s.stage, { defaultProbability: Number(e.target.value) })}
-                    className="w-16 px-2 py-1 text-right font-mono text-xs bg-[#fbfcfb] border border-[#d6e0d9] rounded text-[#15231f]"
+                    className="w-16 px-2 py-1 text-right font-mono text-xs bg-[#faf9f7] border border-[#d6d3cf] rounded text-[#212121]"
                   />
                 </td>
               </tr>
@@ -915,13 +914,13 @@ export function AdminTemplatesView() {
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
           {state.templates.map((t) => (
-            <div key={t.id} className="border border-[#dce5dc] rounded-[9px] bg-white p-5 text-xs space-y-2">
+            <div key={t.id} className="border border-[#e0e0e0] rounded-[9px] bg-white p-5 text-xs space-y-2">
               <div className="flex justify-between gap-2">
-                <h3 className="font-display text-sm font-bold text-[#15231f]">{t.name}</h3>
-                <span className="text-[#68766e] font-mono shrink-0">{t.category}</span>
+                <h3 className="font-display text-sm font-bold text-[#212121]">{t.name}</h3>
+                <span className="text-[#6e6c69] font-mono shrink-0">{t.category}</span>
               </div>
-              <p className="text-[#53615a]">Subject: {t.subject}</p>
-              <p className="text-[#344b39] whitespace-pre-line leading-relaxed pt-2 border-t border-[#dfe6e1]">{t.body}</p>
+              <p className="text-[#505050]">Subject: {t.subject}</p>
+              <p className="text-[#35322e] whitespace-pre-line leading-relaxed pt-2 border-t border-[#e0e0e0]">{t.body}</p>
             </div>
           ))}
         </div>
@@ -958,7 +957,7 @@ export function AdminTemplatesView() {
           </div>
           <Field label="Subject"><input className={inputCls} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} /></Field>
           <Field label="Body"><textarea className={`${textareaCls} min-h-[140px]`} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Template</PrimaryButton>
           </div>
@@ -969,21 +968,57 @@ export function AdminTemplatesView() {
 }
 
 export function AdminSettingsView() {
-  const { state, updateSettings } = useCrm();
+  const { state, updateSettings, updateDocumentCategories, showToast } = useCrm();
   const [draft, setDraft] = useState(state.settings);
+  const [newCategory, setNewCategory] = useState('');
+  const [savingCats, setSavingCats] = useState(false);
 
   useEffect(() => {
     setDraft(state.settings);
   }, [state.settings]);
 
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newCategory.trim();
+    if (!clean) return;
+    if (state.documentCategories.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+      showToast('That category already exists.', 'info');
+      return;
+    }
+    setSavingCats(true);
+    try {
+      await updateDocumentCategories([...state.documentCategories, clean]);
+      setNewCategory('');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to add category.', 'error');
+    } finally {
+      setSavingCats(false);
+    }
+  };
+
+  const handleRemoveCategory = async (cat: string) => {
+    if (state.documentCategories.length <= 1) {
+      showToast('At least one category must remain.', 'info');
+      return;
+    }
+    setSavingCats(true);
+    try {
+      await updateDocumentCategories(state.documentCategories.filter((c) => c !== cat));
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to remove category.', 'error');
+    } finally {
+      setSavingCats(false);
+    }
+  };
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
         eyebrow="Administration · Settings"
         title="System Settings"
-        description="Configure global company defaults, pipeline stall alert thresholds, and commercial approval policies."
+        description="Configure global company defaults, pipeline stall alert thresholds, commercial approval policies, and document categories."
       />
-      <div className="max-w-2xl border border-[#dce5dc] rounded-[9px] bg-white p-6 space-y-5">
+      <div className="max-w-2xl border border-[#e0e0e0] rounded-[9px] bg-white p-6 space-y-5">
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Company Name"><input className={inputCls} value={draft.companyName} onChange={(e) => setDraft({ ...draft, companyName: e.target.value })} /></Field>
           <Field label="Official Website"><input className={inputCls} value={draft.website} onChange={(e) => setDraft({ ...draft, website: e.target.value })} /></Field>
@@ -998,17 +1033,57 @@ export function AdminSettingsView() {
             <input type="number" min={1} max={90} className={inputCls} value={draft.stalledDealDays} onChange={(e) => setDraft({ ...draft, stalledDealDays: Number(e.target.value) })} />
           </Field>
         </div>
-        <label className="flex items-center gap-2.5 text-xs text-[#344b39] cursor-pointer">
+        <label className="flex items-center gap-2.5 text-xs text-[#35322e] cursor-pointer">
           <input
             type="checkbox"
             checked={draft.requireMgmtApprovalForWon}
             onChange={(e) => setDraft({ ...draft, requireMgmtApprovalForWon: e.target.checked })}
-            className="accent-[#174c3b]"
+            className="accent-[#b7472a]"
           />
           <span>Require Management, Finance, or Administrator authorization before marking opportunities Won</span>
         </label>
         <div className="pt-2">
           <PrimaryButton onClick={() => updateSettings(draft)}>Save System Settings</PrimaryButton>
+        </div>
+      </div>
+
+      {/* Document Categories Management */}
+      <div className="max-w-2xl border border-[#e0e0e0] rounded-[9px] bg-white p-6 space-y-4">
+        <div>
+          <h2 className="font-display text-sm font-bold text-[#212121]">Document Categories</h2>
+          <p className="text-xs text-[#505050] mt-0.5">
+            Manage categories available when uploading or editing documents across the CRM.
+          </p>
+        </div>
+        <form onSubmit={(e) => void handleAddCategory(e)} className="flex gap-2">
+          <input
+            className={`${inputCls} flex-1`}
+            value={newCategory}
+            onChange={(e) => setNewCategory(e.target.value)}
+            placeholder="New category name (e.g., Security Audit)"
+          />
+          <PrimaryButton type="submit" disabled={savingCats || !newCategory.trim()}>
+            Add Category
+          </PrimaryButton>
+        </form>
+        <div className="flex flex-wrap gap-2">
+          {state.documentCategories.map((cat) => (
+            <span
+              key={cat}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] border border-[#e0e0e0] bg-[#f7f5f2] text-xs font-medium text-[#212121]"
+            >
+              <span>{cat}</span>
+              <button
+                type="button"
+                disabled={savingCats}
+                aria-label={`Remove ${cat}`}
+                onClick={() => void handleRemoveCategory(cat)}
+                className="text-[#6e6c69] hover:text-[#9a2f2a] cursor-pointer"
+              >
+                ×
+              </button>
+            </span>
+          ))}
         </div>
       </div>
     </div>
@@ -1078,9 +1153,9 @@ export function AdminAuditLogsView() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Filter audit trail by actor, action, entity, or detail..."
-          className="w-full max-w-md px-3 py-2 text-xs bg-white border border-[#dce5dc] rounded-[7px] text-[#15231f]"
+          className="w-full max-w-md px-3 py-2 text-xs bg-white border border-[#e0e0e0] rounded-[7px] text-[#212121]"
         />
-        <div className="inline-flex rounded-[7px] border border-[#dce5dc] bg-[#f3f5f1] p-0.5">
+        <div className="inline-flex rounded-[7px] border border-[#e0e0e0] bg-[#eeece9] p-0.5">
           {[
             { id: 'all' as const, label: 'All Events' },
             { id: 'security' as const, label: 'Security & Access' },
@@ -1090,7 +1165,7 @@ export function AdminAuditLogsView() {
               type="button"
               onClick={() => setCategoryFilter(opt.id)}
               className={`px-3 py-1 text-[11px] font-semibold rounded-[5px] cursor-pointer ${
-                categoryFilter === opt.id ? 'bg-white text-[#174c3b] shadow-xs' : 'text-[#53615a]'
+                categoryFilter === opt.id ? 'bg-white text-[#b7472a] shadow-xs' : 'text-[#505050]'
               }`}
             >
               {opt.label}
@@ -1098,9 +1173,9 @@ export function AdminAuditLogsView() {
           ))}
         </div>
       </div>
-      <div className="border border-[#dce5dc] rounded-[9px] bg-white overflow-x-auto">
+      <div className="border border-[#e0e0e0] rounded-[9px] bg-white overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+          <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
             <tr>
               <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Date</th>
               <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Actor</th>
@@ -1109,23 +1184,23 @@ export function AdminAuditLogsView() {
               <th className="text-left font-bold uppercase tracking-[0.06em] text-[10px] px-4 py-2.5">Details</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#dfe6e1]">
+          <tbody className="divide-y divide-[#e0e0e0]">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-[#68766e]">
+                <td colSpan={5} className="px-4 py-8 text-center text-[#6e6c69]">
                   No audit events match the current filter.
                 </td>
               </tr>
             ) : (
               filtered.map((l) => (
-                <tr key={l.id} className="hover:bg-[#eef3ed]/60">
-                  <td className="px-4 py-2.5 font-mono text-[#68766e] whitespace-nowrap">{formatShortDate(l.createdAt)}</td>
-                  <td className="px-4 py-2.5 text-[#15231f] whitespace-nowrap font-medium">{l.actorName}</td>
-                  <td className={`px-4 py-2.5 whitespace-nowrap font-semibold ${l.action === 'UNAUTHORIZED_ACCESS_ATTEMPT' || l.action.includes('REVOKED') || l.action.includes('SUSPENDED') ? 'text-[#9a3c35]' : 'text-[#174c3b]'}`}>
+                <tr key={l.id} className="hover:bg-[#eeece9]/60">
+                  <td className="px-4 py-2.5 font-mono text-[#6e6c69] whitespace-nowrap">{formatShortDate(l.createdAt)}</td>
+                  <td className="px-4 py-2.5 text-[#212121] whitespace-nowrap font-medium">{l.actorName}</td>
+                  <td className={`px-4 py-2.5 whitespace-nowrap font-semibold ${l.action === 'UNAUTHORIZED_ACCESS_ATTEMPT' || l.action.includes('REVOKED') || l.action.includes('SUSPENDED') ? 'text-[#9a2f2a]' : 'text-[#b7472a]'}`}>
                     {l.action}
                   </td>
-                  <td className="px-4 py-2.5 text-[#344b39]">{l.entityName}</td>
-                  <td className="px-4 py-2.5 text-[#53615a]">{l.details}</td>
+                  <td className="px-4 py-2.5 text-[#35322e]">{l.entityName}</td>
+                  <td className="px-4 py-2.5 text-[#505050]">{l.details}</td>
                 </tr>
               ))
             )}

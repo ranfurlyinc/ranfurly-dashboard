@@ -18,6 +18,7 @@ import type {
   ServicePillar,
 } from '../../types/crm';
 import { useCrm } from '../../store/crm-context';
+import { DocumentSection } from '../documents/DocumentSection';
 import {
   PIPELINE_STAGES,
   buildCsv,
@@ -226,14 +227,14 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
 
       {/* View Switcher & Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex flex-wrap items-center gap-0.5 p-1 bg-[#ffffff] border border-[#dce5dc] rounded-md overflow-x-auto max-w-full">
+        <div className="flex flex-wrap items-center gap-0.5 p-1 bg-[#ffffff] border border-[#e0e0e0] rounded-md overflow-x-auto max-w-full">
           {(['kanban', 'table', 'list', 'company', 'owner', 'calendar'] as OppViewMode[]).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => setView(m)}
               className={`px-2.5 py-1 text-xs font-medium rounded capitalize whitespace-nowrap cursor-pointer ${
-                view === m ? 'bg-[#174c3b]/20 text-[#174c3b]' : 'text-[#53615a] hover:text-[#15231f]'
+                view === m ? 'bg-[#b7472a]/20 text-[#b7472a]' : 'text-[#505050] hover:text-[#212121]'
               }`}
             >
               {m}
@@ -243,22 +244,22 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#68766e] absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#6e6c69] absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search code or title..."
-              className="pl-8 pr-3 py-1.5 text-xs bg-[#ffffff] border border-[#dce5dc] rounded-md text-[#15231f] w-48"
+              className="pl-8 pr-3 py-1.5 text-xs bg-[#ffffff] border border-[#e0e0e0] rounded-md text-[#212121] w-48"
             />
           </div>
-          <select aria-label="Filter by service pillar" value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className="px-2.5 py-1.5 text-xs bg-[#ffffff] border border-[#dce5dc] rounded-md text-[#15231f]">
+          <select aria-label="Filter by service pillar" value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)} className="px-2.5 py-1.5 text-xs bg-[#ffffff] border border-[#e0e0e0] rounded-md text-[#212121]">
             <option value="All">All service pillars</option>
             <option value="Web Products & Custom Software">Web Products &amp; Custom Software</option>
             <option value="AI & Intelligent Workflows">AI &amp; Intelligent Workflows</option>
             <option value="Cloud & Delivery Engineering">Cloud &amp; Delivery Engineering</option>
           </select>
-          <select aria-label="Filter by owner" value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} className="px-2.5 py-1.5 text-xs bg-[#ffffff] border border-[#dce5dc] rounded-md text-[#15231f]">
+          <select aria-label="Filter by owner" value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} className="px-2.5 py-1.5 text-xs bg-[#ffffff] border border-[#e0e0e0] rounded-md text-[#212121]">
             <option value="All">All owners</option>
             {state.teamMembers.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}
           </select>
@@ -282,17 +283,17 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
                     setDragOppId(null);
                     if (opp && opp.stage !== stage) setPendingMove({ opp, toStage: stage });
                   }}
-                  className="w-64 shrink-0 border border-[#dce5dc] rounded-md bg-[#f3f5f1] flex flex-col max-h-[68vh]"
+                  className="w-64 shrink-0 border border-[#e0e0e0] rounded-md bg-[#eeece9] flex flex-col max-h-[68vh]"
                 >
-                  <div className="px-3 py-2.5 border-b border-[#dce5dc] flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#15231f] truncate">{stage}</span>
-                    <span className="text-[11px] font-mono text-[#68766e] tabular-nums shrink-0">
+                  <div className="px-3 py-2.5 border-b border-[#e0e0e0] flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#212121] truncate">{stage}</span>
+                    <span className="text-[11px] font-mono text-[#6e6c69] tabular-nums shrink-0">
                       {items.length} · {formatCompactCurrency(stageSum)}
                     </span>
                   </div>
                   <div className="p-2 space-y-2 overflow-y-auto flex-1">
                     {items.length === 0 ? (
-                      <p className="text-[11px] text-[#88a98e] py-4 text-center">Drop deal here</p>
+                      <p className="text-[11px] text-[#b3b1ae] py-4 text-center">Drop deal here</p>
                     ) : (
                       items.map((o) => {
                         const comp = state.companies.find((c) => c.id === o.companyId);
@@ -301,20 +302,20 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
                             key={o.id}
                             draggable
                             onDragStart={() => setDragOppId(o.id)}
-                            className="p-3 rounded-md border border-[#dce5dc] bg-[#fbfcfb] hover:border-[#adc39f] cursor-grab active:cursor-grabbing space-y-1.5"
+                            className="p-3 rounded-md border border-[#e0e0e0] bg-[#faf9f7] hover:border-[#b3b1ae] cursor-grab active:cursor-grabbing space-y-1.5"
                           >
                             <div className="flex items-center justify-between text-[11px]">
-                              <span className="font-mono text-[#68766e]">{o.oppCode}</span>
+                              <span className="font-mono text-[#6e6c69]">{o.oppCode}</span>
                               <StatusText label={o.priority} tone={statusToneForStage(o.priority)} />
                             </div>
-                            <p className="text-xs font-medium text-[#15231f] leading-snug">{o.title}</p>
-                            <p className="text-[11px] text-[#53615a] truncate">{comp?.name}</p>
-                            <div className="pt-2 border-t border-[#dce5dc] flex items-center justify-between text-[11px]">
-                              <span className="font-mono text-[#174c3b] tabular-nums">{formatCurrency(o.estimatedValue)}</span>
+                            <p className="text-xs font-medium text-[#212121] leading-snug">{o.title}</p>
+                            <p className="text-[11px] text-[#505050] truncate">{comp?.name}</p>
+                            <div className="pt-2 border-t border-[#e0e0e0] flex items-center justify-between text-[11px]">
+                              <span className="font-mono text-[#b7472a] tabular-nums">{formatCurrency(o.estimatedValue)}</span>
                               <button
                                 type="button"
                                 onClick={() => openQualification(o)}
-                                className="text-[#53615a] hover:text-[#15231f] cursor-pointer"
+                                className="text-[#505050] hover:text-[#212121] cursor-pointer"
                               >
                                 {o.qualificationRecommendation}
                               </button>
@@ -336,10 +337,10 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
         filtered.length === 0 ? (
           <EmptyState title="No matching opportunities" description="Adjust your filters or create a new opportunity." actionLabel="New Opportunity" onAction={() => setCreateOpen(true)} />
         ) : (
-        <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
+        <div className="border border-[#e0e0e0] rounded-md bg-[#ffffff] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+              <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
                 <tr>
                   <th className="text-left font-medium px-4 py-2.5">Opportunity</th>
                   <th className="text-left font-medium px-4 py-2.5">Company</th>
@@ -350,17 +351,17 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
                   <th className="text-right font-medium px-4 py-2.5">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dce5dc]">
+              <tbody className="divide-y divide-[#e0e0e0]">
                 {filtered.map((o) => {
                   const comp = state.companies.find((c) => c.id === o.companyId);
                   return (
-                    <tr key={o.id} className="hover:bg-[#eef3ed]">
+                    <tr key={o.id} className="hover:bg-[#eeece9]">
                       <td className="px-4 py-3">
-                        <p className="font-medium text-[#15231f]">{o.title}</p>
-                        <p className="text-[11px] font-mono text-[#68766e]">{o.oppCode} · {o.serviceCategory}</p>
+                        <p className="font-medium text-[#212121]">{o.title}</p>
+                        <p className="text-[11px] font-mono text-[#6e6c69]">{o.oppCode} · {o.serviceCategory}</p>
                       </td>
                       <td className="px-4 py-3">
-                        <button type="button" onClick={() => onOpenCompany(o.companyId)} className="text-[#53615a] hover:text-[#174c3b] cursor-pointer">
+                        <button type="button" onClick={() => onOpenCompany(o.companyId)} className="text-[#505050] hover:text-[#b7472a] cursor-pointer">
                           {comp?.name}
                         </button>
                       </td>
@@ -369,16 +370,16 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
                           aria-label={`Change stage for ${o.title}`}
                           value={o.stage}
                           onChange={(e) => setPendingMove({ opp: o, toStage: e.target.value as PipelineStage })}
-                          className="px-2 py-1 text-xs bg-[#f5f7f5] border border-[#dce5dc] rounded text-[#15231f]"
+                          className="px-2 py-1 text-xs bg-[#f7f5f2] border border-[#e0e0e0] rounded text-[#212121]"
                         >
                           {PIPELINE_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[#15231f]">{formatCurrency(o.estimatedValue)}</td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[#53615a]">{formatCurrency(o.weightedValue)}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[#212121]">{formatCurrency(o.estimatedValue)}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-[#505050]">{formatCurrency(o.weightedValue)}</td>
                       <td className="px-4 py-3"><StatusText label={o.qualificationRecommendation} tone={statusToneForStage(o.qualificationRecommendation)} /></td>
                       <td className="px-4 py-3 text-right">
-                        <button type="button" onClick={() => openQualification(o)} className="text-[#174c3b] hover:underline inline-flex items-center gap-1 cursor-pointer">
+                        <button type="button" onClick={() => openQualification(o)} className="text-[#b7472a] hover:underline inline-flex items-center gap-1 cursor-pointer">
                           <SlidersHorizontal className="w-3 h-3" />
                           <span>Score</span>
                         </button>
@@ -398,18 +399,18 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
         filtered.length === 0 ? (
           <EmptyState title="No matching opportunities" description="Adjust your filters or create a new opportunity." actionLabel="New Opportunity" onAction={() => setCreateOpen(true)} />
         ) : (
-        <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc]">
+        <div className="border border-[#e0e0e0] rounded-md bg-[#ffffff] divide-y divide-[#e0e0e0]">
           {filtered.map((o) => {
             const comp = state.companies.find((c) => c.id === o.companyId);
             return (
               <div key={o.id} className="p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-[#15231f]"><span className="font-mono text-[#68766e] mr-2">{o.oppCode}</span>{o.title}</p>
-                  <p className="text-xs text-[#53615a] mt-0.5">{comp?.name} · {o.businessProblem || o.description}</p>
-                  <p className="text-[11px] text-[#68766e] mt-1">Next: {o.nextAction || 'Unscheduled'} · Target Close: {o.expectedCloseDate}</p>
+                  <p className="text-xs font-semibold text-[#212121]"><span className="font-mono text-[#6e6c69] mr-2">{o.oppCode}</span>{o.title}</p>
+                  <p className="text-xs text-[#505050] mt-0.5">{comp?.name} · {o.businessProblem || o.description}</p>
+                  <p className="text-[11px] text-[#6e6c69] mt-1">Next: {o.nextAction || 'Unscheduled'} · Target Close: {o.expectedCloseDate}</p>
                 </div>
                 <div className="text-right shrink-0 space-y-1">
-                  <p className="font-mono text-sm font-semibold text-[#15231f]">{formatCurrency(o.estimatedValue)}</p>
+                  <p className="font-mono text-sm font-semibold text-[#212121]">{formatCurrency(o.estimatedValue)}</p>
                   <StatusText label={`${o.stage} (${o.probability}%)`} tone={statusToneForStage(o.stage)} />
                 </div>
               </div>
@@ -434,17 +435,17 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
               return map;
             }, new Map<string, Opportunity[]>())
           ).map(([group, opps]) => (
-            <div key={group} className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-4">
-              <div className="flex items-center justify-between border-b border-[#dce5dc] pb-2 mb-3">
-                <h3 className="font-display text-sm font-semibold text-[#15231f]">{group}</h3>
-                <span className="font-mono text-xs text-[#174c3b] tabular-nums">
+            <div key={group} className="border border-[#e0e0e0] rounded-md bg-[#ffffff] p-4">
+              <div className="flex items-center justify-between border-b border-[#e0e0e0] pb-2 mb-3">
+                <h3 className="font-display text-sm font-semibold text-[#212121]">{group}</h3>
+                <span className="font-mono text-xs text-[#b7472a] tabular-nums">
                   {formatCurrency(opps.reduce((s, x) => s + x.estimatedValue, 0))}
                 </span>
               </div>
-              <div className="divide-y divide-[#dce5dc] text-xs">
+              <div className="divide-y divide-[#e0e0e0] text-xs">
                 {opps.map((o) => (
                   <div key={o.id} className="py-2 flex items-center justify-between gap-2">
-                    <span className="text-[#344b39] truncate">{o.title}</span>
+                    <span className="text-[#35322e] truncate">{o.title}</span>
                     <StatusText label={o.stage} tone={statusToneForStage(o.stage)} />
                   </div>
                 ))}
@@ -460,19 +461,19 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
         filtered.length === 0 ? (
           <EmptyState title="No matching opportunities" description="Adjust your filters or create a new opportunity." actionLabel="New Opportunity" onAction={() => setCreateOpen(true)} />
         ) : (
-        <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc]">
+        <div className="border border-[#e0e0e0] rounded-md bg-[#ffffff] divide-y divide-[#e0e0e0]">
           {[...filtered]
             .sort((a, b) => a.expectedCloseDate.localeCompare(b.expectedCloseDate))
             .map((o) => (
               <div key={o.id} className="px-5 py-3.5 flex items-center justify-between gap-4 text-xs">
                 <div className="flex items-center gap-4 min-w-0">
-                  <span className="font-mono text-[#174c3b] w-28 shrink-0">{formatShortDate(o.expectedCloseDate)}</span>
+                  <span className="font-mono text-[#b7472a] w-28 shrink-0">{formatShortDate(o.expectedCloseDate)}</span>
                   <div className="min-w-0">
-                    <p className="font-medium text-[#15231f] truncate">{o.title}</p>
-                    <p className="text-[11px] text-[#68766e]">{o.oppCode} · {o.nextAction || 'No next action'}</p>
+                    <p className="font-medium text-[#212121] truncate">{o.title}</p>
+                    <p className="text-[11px] text-[#6e6c69]">{o.oppCode} · {o.nextAction || 'No next action'}</p>
                   </div>
                 </div>
-                <span className="font-mono text-[#15231f] tabular-nums shrink-0">{formatCurrency(o.estimatedValue)}</span>
+                <span className="font-mono text-[#212121] tabular-nums shrink-0">{formatCurrency(o.estimatedValue)}</span>
               </div>
             ))}
         </div>
@@ -489,7 +490,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
       >
         <div className="space-y-4">
           {pendingMove?.toStage === 'Won' && !permissions.approveCommercial && (
-            <p className="text-xs text-[#9a3c35] border border-[#e6c2be] bg-[#fbf1f0] rounded-md p-3">
+            <p className="text-xs text-[#9a2f2a] border border-[#e6c2be] bg-[#fbf1f0] rounded-md p-3">
               Your current role ({currentUser.role}) does not hold commercial approval authority to mark opportunities Won. Switch to Management, Finance, or Administrator.
             </p>
           )}
@@ -508,7 +509,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
           <Field label="Stage Transition Note (Logged in Audit Trail)">
             <textarea className={textareaCls} value={moveNote} onChange={(e) => setMoveNote(e.target.value)} placeholder="Record approval reference, client feedback, or commercial confirmation..." />
           </Field>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setPendingMove(null)}>Cancel</SecondaryButton>
             <PrimaryButton
               disabled={pendingMove?.toStage === 'Won' && !permissions.approveCommercial}
@@ -528,13 +529,13 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
         subtitle={qualOpp ? `${qualOpp.oppCode} · ${qualOpp.title}` : ''}
       >
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-4 border border-[#dce5dc] rounded-md bg-[#f5f7f5]">
+          <div className="flex items-center justify-between p-4 border border-[#e0e0e0] rounded-md bg-[#f7f5f2]">
             <div>
-              <p className="text-xs text-[#53615a]">Weighted Qualification Score</p>
-              <p className="font-mono text-2xl font-semibold text-[#15231f] mt-1 tabular-nums">{liveQual.score} / 100</p>
+              <p className="text-xs text-[#505050]">Weighted Qualification Score</p>
+              <p className="font-mono text-2xl font-semibold text-[#212121] mt-1 tabular-nums">{liveQual.score} / 100</p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-[#53615a]">Recommendation</p>
+              <p className="text-xs text-[#505050]">Recommendation</p>
               <p className="text-sm font-semibold mt-1">
                 <StatusText label={liveQual.recommendation} tone={statusToneForStage(liveQual.recommendation)} />
               </p>
@@ -560,7 +561,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
                   max={5}
                   value={qualDraft[key]}
                   onChange={(e) => setQualDraft({ ...qualDraft, [key]: Number(e.target.value) })}
-                  className="w-full accent-[#174c3b]"
+                  className="w-full accent-[#b7472a]"
                 />
               </Field>
             ))}
@@ -574,7 +575,20 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
             />
           </Field>
 
-          <div className="flex flex-wrap justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          {qualOpp && (
+            <div className="pt-3 border-t border-[#e0e0e0]">
+              <DocumentSection
+                moduleType="opportunity"
+                entityId={qualOpp.id}
+                entityLabel={`${qualOpp.oppCode} · ${qualOpp.title}`}
+                companyId={qualOpp.companyId}
+                title="Opportunity Documents"
+                compact
+              />
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setQualOpp(null)}>Close</SecondaryButton>
             {permissions.approveQualification && qualOpp && (
               <SecondaryButton
@@ -586,7 +600,7 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
                   setQualOpp(null);
                 }}
               >
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#174c3b]" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#b7472a]" />
                 <span>Save &amp; Record Mgmt Approval</span>
               </SecondaryButton>
             )}
@@ -641,10 +655,10 @@ export function OpportunitiesView({ onOpenCompany }: { onOpenCompany: (id: strin
           <Field label="Business Problem"><textarea className={textareaCls} value={form.businessProblem} onChange={(e) => setForm({ ...form, businessProblem: e.target.value })} /></Field>
           <Field label="Proposed Solution"><textarea className={textareaCls} value={form.proposedSolution} onChange={(e) => setForm({ ...form, proposedSolution: e.target.value })} /></Field>
           <div className="flex items-center gap-2 text-xs">
-            <input type="checkbox" id="isExp" checked={form.isExpansion} onChange={(e) => setForm({ ...form, isExpansion: e.target.checked })} className="accent-[#174c3b]" />
-            <label htmlFor="isExp" className="text-[#344b39]">Existing client expansion opportunity</label>
+            <input type="checkbox" id="isExp" checked={form.isExpansion} onChange={(e) => setForm({ ...form, isExpansion: e.target.checked })} className="accent-[#b7472a]" />
+            <label htmlFor="isExp" className="text-[#35322e]">Existing client expansion opportunity</label>
           </div>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setCreateOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Create Opportunity</PrimaryButton>
           </div>
@@ -672,12 +686,12 @@ export function WonLostOpportunitiesView({ mode }: { mode: 'won' | 'lost' }) {
         }
       />
 
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-5 mb-5 flex items-center justify-between">
+      <div className="border border-[#e0e0e0] rounded-md bg-[#ffffff] p-5 mb-5 flex items-center justify-between">
         <div>
-          <p className="text-xs text-[#53615a]">{mode === 'won' ? 'Total Closed Won Revenue' : 'Total Closed Lost Value'}</p>
-          <p className="font-mono text-2xl font-semibold mt-1 tabular-nums text-[#15231f]">{formatCurrency(total)}</p>
+          <p className="text-xs text-[#505050]">{mode === 'won' ? 'Total Closed Won Revenue' : 'Total Closed Lost Value'}</p>
+          <p className="font-mono text-2xl font-semibold mt-1 tabular-nums text-[#212121]">{formatCurrency(total)}</p>
         </div>
-        <span className="text-xs font-mono text-[#68766e]">{rows.length} opportunities</span>
+        <span className="text-xs font-mono text-[#6e6c69]">{rows.length} opportunities</span>
       </div>
 
       {rows.length === 0 ? (
@@ -686,22 +700,22 @@ export function WonLostOpportunitiesView({ mode }: { mode: 'won' | 'lost' }) {
           description={`Opportunities transitioned to ${targetStage} will appear here automatically.`}
         />
       ) : (
-        <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc]">
+        <div className="border border-[#e0e0e0] rounded-md bg-[#ffffff] divide-y divide-[#e0e0e0]">
           {rows.map((o) => {
             const comp = state.companies.find((c) => c.id === o.companyId);
             const hasHandover = state.handovers.some((h) => h.opportunityId === o.id);
             return (
               <div key={o.id} className="p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold text-[#15231f]">
-                    <span className="font-mono text-[#68766e] mr-2">{o.oppCode}</span>
+                  <p className="text-xs font-semibold text-[#212121]">
+                    <span className="font-mono text-[#6e6c69] mr-2">{o.oppCode}</span>
                     {o.title}
                   </p>
-                  <p className="text-xs text-[#53615a] mt-0.5">
+                  <p className="text-xs text-[#505050] mt-0.5">
                     {comp?.name} · {o.serviceCategory} · {o.isExpansion ? 'Existing Client Expansion' : 'New Client Acquisition'}
                   </p>
                   {mode === 'lost' && (
-                    <p className="text-xs text-[#9a3c35] mt-1">
+                    <p className="text-xs text-[#9a2f2a] mt-1">
                       Reason: {o.lossReason || 'Unspecified'} {o.lossNotes ? `— ${o.lossNotes}` : ''}
                     </p>
                   )}

@@ -20,6 +20,12 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import {
+  deleteObject,
+  getBytes,
+  ref as storageRef,
+  uploadBytesResumable,
+} from 'firebase/storage';
 import type {
   Assessment,
   AssessmentFinding,
@@ -28,9 +34,13 @@ import type {
   Company,
   Contact,
   Contract,
+  CrmDocument,
   CrmState,
   CrmTask,
   DiscoveryMeeting,
+  DocumentAssociation,
+  DocumentExtension,
+  DocumentModuleType,
   DocumentTemplate,
   InvitationRecord,
   InvitationStatus,
@@ -70,11 +80,24 @@ import {
   type SecurityAuditEventType,
 } from '../lib/security-auth';
 import {
+  INITIAL_DOCUMENT_CATEGORIES,
+  MAX_ASSOCIATIONS_PER_DOCUMENT,
+  MAX_TAGS_PER_DOCUMENT,
+  buildDocumentStoragePath,
+  canDeleteDocument,
+  canEditDocument,
+  canUploadToModule,
+  classifyModuleAccess,
+  validateDocumentFile,
+} from '../lib/documents';
+import { extractDocumentText } from '../lib/document-extract';
+import {
   OperationType,
   auth,
   db,
   googleProvider,
   handleFirestoreError,
+  storage,
   testConnection,
 } from '../lib/firebase';
 
@@ -129,6 +152,8 @@ function createEmptyState(): CrmState {
     tasks: [],
     handovers: [],
     clientAccounts: [],
+    documents: [],
+    documentCategories: [...INITIAL_DOCUMENT_CATEGORIES],
     auditLogs: [],
     pipelineConfig: seedMeta.pipelineConfig,
     serviceCategories: seedMeta.serviceCategories,
@@ -279,6 +304,37 @@ interface CrmContextValue {
   addServiceOffering: (serviceId: string, offering: string) => void;
   addTemplate: (template: Omit<DocumentTemplate, 'id'>) => void;
   updateSettings: (patch: Partial<CrmState['settings']>) => void;
+  // Document Management
+  uploadDocument: (input: UploadDocumentInput) => Promise<CrmDocument>;
+  updateDocumentMetadata: (
+    docId: string,
+    patch: {
+      category?: string;
+      description?: string;
+      tags?: string[];
+      associations?: DocumentAssociation[];
+    }
+  ) => Promise<void>;
+  archiveDocumentRecord: (docId: string) => Promise<void>;
+  deleteDocumentRecord: (docId: string) => Promise<void>;
+  fetchDocumentBytes: (docRecord: CrmDocument) => Promise<Uint8Array>;
+  downloadDocumentFile: (docRecord: CrmDocument) => Promise<void>;
+  logDocumentAccessDenied: (docLabel: string, docId: string, reason: string) => Promise<void>;
+  updateDocumentCategories: (categories: string[]) => Promise<void>;
+}
+
+export interface UploadDocumentInput {
+  file: File;
+  category: string;
+  description: string;
+  tags: string[];
+  associatedEntityType: DocumentModuleType;
+  associatedEntityId: string;
+  associatedEntityLabel: string;
+  companyId?: string;
+  associations?: DocumentAssociation[];
+  previousVersion?: CrmDocument;
+  onProgress?: (percent: number) => void;
 }
 
 const CrmContext = createContext<CrmContextValue | null>(null);
@@ -540,6 +596,37 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
             ? query(collection(db, 'tasks'), where('archived', '==', false), limit(100))
             : query(collection(db, 'tasks'), where('assignedToId', '==', user.uid), where('archived', '==', false), limit(100));
 
+        const allowedDocModules: DocumentModuleType[] = ['company'];
+        if (canReadResearch) allowedDocModules.push('research', 'assessment');
+        if (canReadOpps) allowedDocModules.push('opportunity');
+        if (canReadProposals) allowedDocModules.push('proposal');
+        if (isMgmtOrAdminRole || role === 'Business Development Manager') {
+          allowedDocModules.push('outreach', 'task');
+        }
+        if (isMgmtOrAdminRole || role === 'Business Development Manager' || role === 'Technical Lead') {
+          allowedDocModules.push('meeting');
+        }
+        if (canReadDelivery) allowedDocModules.push('handover', 'client');
+
+        const docQueries = isAdminRole
+          ? [query(collection(db, 'documents'), limit(250))]
+          : isMgmtOrAdminRole
+            ? [query(collection(db, 'documents'), where('archived', '==', false), limit(250))]
+            : [
+                query(
+                  collection(db, 'documents'),
+                  where('archived', '==', false),
+                  where('associatedEntityType', 'in', allowedDocModules.slice(0, 10)),
+                  limit(200)
+                ),
+                query(
+                  collection(db, 'documents'),
+                  where('archived', '==', false),
+                  where('uploadedBy', '==', user.uid),
+                  limit(100)
+                ),
+              ];
+
         const [
           compDocs,
           contactDocs,
@@ -558,6 +645,8 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
           inviteDocs,
           auditDocs,
           roleCfgSnap,
+          docCatSnap,
+          ...docResultSets
         ] = await Promise.all([
           safeGetDocs(isAdminRole ? query(collection(db, 'companies'), limit(100)) : query(collection(db, 'companies'), where('archived', '==', false), limit(100))),
           safeGetDocs(isAdminRole ? query(collection(db, 'contacts'), limit(100)) : query(collection(db, 'contacts'), where('archived', '==', false), limit(100))),
@@ -576,12 +665,69 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
           isAdminRole ? safeGetDocs(query(collection(db, 'invitations'), limit(100))) : Promise.resolve([]),
           isMgmtOrAdminRole ? safeGetDocs(query(collection(db, 'audit_logs'), limit(150))) : Promise.resolve([]),
           getDoc(doc(db, 'config', 'role_permissions')).catch(() => null),
+          getDoc(doc(db, 'config', 'document_categories')).catch(() => null),
+          ...docQueries.map((dq) => safeGetDocs(dq)),
         ]);
 
         const rolePermissionOverrides =
           roleCfgSnap && roleCfgSnap.exists()
             ? ((roleCfgSnap.data().overrides as Partial<Record<UserRole, Partial<PermissionSet>>>) || {})
             : {};
+
+        const rawCategories =
+          docCatSnap && docCatSnap.exists() && Array.isArray(docCatSnap.data().categories)
+            ? (docCatSnap.data().categories as unknown[])
+                .map((c) => String(c || '').trim())
+                .filter(Boolean)
+            : [];
+        const documentCategories =
+          rawCategories.length > 0 ? rawCategories : [...INITIAL_DOCUMENT_CATEGORIES];
+
+        const docById = new Map<string, CrmDocument>();
+        for (const resultSet of docResultSets) {
+          for (const d of resultSet) {
+            const id = String(d.id);
+            if (!docById.has(id)) {
+              docById.set(id, {
+                id,
+                documentGroupId: String(d.documentGroupId || id),
+                fileName: String(d.fileName || 'document'),
+                originalFileName: String(d.originalFileName || d.fileName || 'document'),
+                fileExtension: (d.fileExtension as DocumentExtension) || 'txt',
+                mimeType: String(d.mimeType || 'application/octet-stream'),
+                fileSize: Number(d.fileSize || 0),
+                storagePath: String(d.storagePath || ''),
+                category: String(d.category || 'Other'),
+                description: String(d.description || ''),
+                tags: Array.isArray(d.tags) ? d.tags.map((t) => String(t)) : [],
+                uploadedBy: String(d.uploadedBy || ''),
+                uploadedByName: String(d.uploadedByName || 'Team Member'),
+                uploadedAt: toIsoString(d.uploadedAt, toIsoString(d.createdAt, new Date().toISOString())),
+                updatedAt: toIsoString(d.updatedAt, new Date().toISOString()),
+                versionNumber: Number(d.versionNumber || 1),
+                parentDocumentId: typeof d.parentDocumentId === 'string' ? d.parentDocumentId : undefined,
+                isLatest: d.isLatest !== false,
+                associatedEntityType: (d.associatedEntityType as DocumentModuleType) || 'company',
+                associatedEntityId: String(d.associatedEntityId || ''),
+                associatedEntityLabel: String(d.associatedEntityLabel || ''),
+                companyId: typeof d.companyId === 'string' ? d.companyId : undefined,
+                associations: Array.isArray(d.associations)
+                  ? (d.associations as DocumentAssociation[])
+                  : [],
+                accessClassification: (d.accessClassification as CrmDocument['accessClassification']) || 'Standard',
+                processingStatus: (d.processingStatus as CrmDocument['processingStatus']) || 'Completed',
+                processingError: typeof d.processingError === 'string' ? d.processingError : undefined,
+                extractedText: typeof d.extractedText === 'string' ? d.extractedText : undefined,
+                archived: Boolean(d.archived),
+                createdBy: String(d.createdBy || d.uploadedBy || ''),
+                createdAt: toIsoString(d.createdAt, new Date().toISOString()),
+              });
+            }
+          }
+        }
+        const documents = Array.from(docById.values()).sort(
+          (a, b) => Date.parse(b.uploadedAt) - Date.parse(a.uploadedAt)
+        );
 
         const teamMembers = teamDocs.map((d) => mapDocToTeamMember(String(d.id), d));
         if (!teamMembers.some((m) => m.uid === activeMember.uid)) {
@@ -624,6 +770,8 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
           tasks: taskDocs as unknown as CrmTask[],
           handovers: handoverDocs as unknown as ProjectHandover[],
           clientAccounts: clientDocs as unknown as ClientAccount[],
+          documents,
+          documentCategories,
           auditLogs,
         }));
       } finally {
@@ -2537,6 +2685,389 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     [appendAudit, showToast]
   );
 
+  const uploadDocument = useCallback(
+    async (input: UploadDocumentInput): Promise<CrmDocument> => {
+      if (!firebaseUser || mode !== 'authorized') {
+        throw new Error('Authentication required before uploading documents.');
+      }
+      if (!canUploadToModule(currentUser.role, input.associatedEntityType)) {
+        appendAudit(
+          'DOCUMENT_ACCESS_DENIED',
+          'Document',
+          input.associatedEntityId,
+          input.file.name,
+          `Role ${currentUser.role} attempted unauthorized upload to ${input.associatedEntityType}.`
+        );
+        throw new Error(`Your role (${currentUser.role}) is not authorized to upload documents to this module.`);
+      }
+
+      const arrayBuf = await input.file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuf);
+      const validation = validateDocumentFile({
+        name: input.file.name,
+        mimeType: input.file.type,
+        size: input.file.size,
+        bytes,
+      });
+      if (!validation.valid || !validation.extension || !validation.canonicalMimeType || !validation.sanitizedFileName) {
+        throw new Error(validation.error || 'File failed security validation.');
+      }
+
+      const isNewVersion = Boolean(input.previousVersion);
+      const docId = makeId('doc');
+      const documentGroupId = input.previousVersion
+        ? input.previousVersion.documentGroupId
+        : makeId('dgrp');
+      const versionNumber = input.previousVersion
+        ? Math.max(1, ...state.documents.filter((d) => d.documentGroupId === documentGroupId).map((d) => d.versionNumber)) + 1
+        : 1;
+
+      const storagePath = buildDocumentStoragePath({
+        companyId: input.companyId,
+        documentGroupId,
+        versionNumber,
+        sanitizedFileName: validation.sanitizedFileName,
+      });
+
+      // Upload original binary file unchanged to Firebase Storage (non-public path)
+      const objectRef = storageRef(storage, storagePath);
+      await new Promise<void>((resolve, reject) => {
+        const task = uploadBytesResumable(objectRef, bytes, {
+          contentType: validation.canonicalMimeType,
+          customMetadata: {
+            documentId: docId,
+            documentGroupId,
+            versionNumber: String(versionNumber),
+            uploadedBy: firebaseUser.uid,
+          },
+        });
+        task.on(
+          'state_changed',
+          (snap) => {
+            if (snap.totalBytes > 0 && input.onProgress) {
+              input.onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 85));
+            }
+          },
+          (err) => {
+            const msg = err.message || 'Storage upload failed.';
+            if (msg.includes('storage/unauthorized')) {
+              reject(new Error('Storage permission denied. Deploy storage.rules and confirm Firebase Storage is enabled for this project.'));
+            } else {
+              reject(new Error(msg));
+            }
+          },
+          () => resolve()
+        );
+      });
+
+      input.onProgress?.(90);
+
+      const cleanTags = input.tags
+        .map((t) => t.trim().slice(0, 32))
+        .filter(Boolean)
+        .slice(0, MAX_TAGS_PER_DOCUMENT);
+      const primaryAssoc: DocumentAssociation = {
+        entityType: input.associatedEntityType,
+        entityId: input.associatedEntityId,
+        entityLabel: input.associatedEntityLabel.slice(0, 180),
+        ...(input.companyId ? { companyId: input.companyId } : {}),
+      };
+      const mergedAssociations: DocumentAssociation[] = [
+        primaryAssoc,
+        ...(input.associations || []).filter(
+          (a) => !(a.entityType === primaryAssoc.entityType && a.entityId === primaryAssoc.entityId)
+        ),
+      ].slice(0, MAX_ASSOCIATIONS_PER_DOCUMENT);
+
+      const accessClassification = classifyModuleAccess(input.associatedEntityType);
+
+      // Write Firestore metadata with initial Processing status
+      const baseFirestoreDoc: Record<string, unknown> = {
+        documentGroupId,
+        fileName: validation.sanitizedFileName,
+        originalFileName: input.file.name.slice(0, 200),
+        fileExtension: validation.extension,
+        mimeType: validation.canonicalMimeType,
+        fileSize: input.file.size,
+        storagePath,
+        category: (input.category || 'Other').trim().slice(0, 80),
+        description: (input.description || '').trim().slice(0, 2000),
+        tags: cleanTags,
+        uploadedBy: firebaseUser.uid,
+        uploadedByName: currentUser.fullName.slice(0, 120),
+        uploadedAt: serverTimestamp(),
+        versionNumber,
+        ...(input.previousVersion ? { parentDocumentId: input.previousVersion.id } : {}),
+        isLatest: true,
+        associatedEntityType: input.associatedEntityType,
+        associatedEntityId: input.associatedEntityId,
+        associatedEntityLabel: input.associatedEntityLabel.slice(0, 200),
+        ...(input.companyId ? { companyId: input.companyId } : {}),
+        associations: mergedAssociations,
+        accessClassification,
+        processingStatus: 'Processing',
+        archived: false,
+        createdBy: firebaseUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'documents', docId), baseFirestoreDoc);
+      if (isNewVersion) {
+        const previousLatestDocs = state.documents.filter(
+          (d) => d.documentGroupId === documentGroupId && d.isLatest
+        );
+        for (const old of previousLatestDocs) {
+          batch.update(doc(db, 'documents', old.id), {
+            isLatest: false,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      await batch.commit();
+
+      // Run text extraction asynchronously without altering the original uploaded file
+      const extraction = await extractDocumentText(validation.extension, bytes);
+      const extractionPatch: Record<string, unknown> = {
+        processingStatus: extraction.status,
+        extractedText: extraction.text,
+        updatedAt: serverTimestamp(),
+        ...(extraction.error ? { processingError: extraction.error.slice(0, 400) } : {}),
+      };
+      try {
+        await updateDoc(doc(db, 'documents', docId), extractionPatch);
+      } catch {
+        // Non-fatal; metadata record already persisted
+      }
+
+      input.onProgress?.(100);
+
+      const nowIso = new Date().toISOString();
+      const created: CrmDocument = {
+        id: docId,
+        documentGroupId,
+        fileName: validation.sanitizedFileName,
+        originalFileName: input.file.name.slice(0, 200),
+        fileExtension: validation.extension,
+        mimeType: validation.canonicalMimeType,
+        fileSize: input.file.size,
+        storagePath,
+        category: (input.category || 'Other').trim().slice(0, 80),
+        description: (input.description || '').trim().slice(0, 2000),
+        tags: cleanTags,
+        uploadedBy: firebaseUser.uid,
+        uploadedByName: currentUser.fullName.slice(0, 120),
+        uploadedAt: nowIso,
+        updatedAt: nowIso,
+        versionNumber,
+        parentDocumentId: input.previousVersion?.id,
+        isLatest: true,
+        associatedEntityType: input.associatedEntityType,
+        associatedEntityId: input.associatedEntityId,
+        associatedEntityLabel: input.associatedEntityLabel.slice(0, 200),
+        companyId: input.companyId,
+        associations: mergedAssociations,
+        accessClassification,
+        processingStatus: extraction.status,
+        processingError: extraction.error,
+        extractedText: extraction.text,
+        archived: false,
+        createdBy: firebaseUser.uid,
+        createdAt: nowIso,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        documents: [
+          created,
+          ...prev.documents.map((d) =>
+            d.documentGroupId === documentGroupId && d.isLatest
+              ? { ...d, isLatest: false, updatedAt: nowIso }
+              : d
+          ),
+        ],
+      }));
+
+      appendAudit(
+        isNewVersion ? 'DOCUMENT_VERSION_UPLOADED' : 'DOCUMENT_UPLOADED',
+        'Document',
+        docId,
+        created.fileName,
+        `${isNewVersion ? `Uploaded v${versionNumber}` : 'Uploaded v1'} (${created.fileExtension.toUpperCase()}, ${created.category}) to ${input.associatedEntityType}:${input.associatedEntityLabel}.`
+      );
+      showToast(
+        isNewVersion
+          ? `Uploaded version v${versionNumber} of ${created.fileName}`
+          : `Uploaded ${created.fileName}`
+      );
+      return created;
+    },
+    [firebaseUser, mode, currentUser, state.documents, appendAudit, showToast]
+  );
+
+  const updateDocumentMetadata = useCallback(
+    async (
+      docId: string,
+      patch: {
+        category?: string;
+        description?: string;
+        tags?: string[];
+        associations?: DocumentAssociation[];
+      }
+    ) => {
+      const target = state.documents.find((d) => d.id === docId);
+      if (!target) throw new Error('Document not found.');
+      if (!canEditDocument(currentUser.role, currentUser.uid, target)) {
+        appendAudit('DOCUMENT_ACCESS_DENIED', 'Document', docId, target.fileName, 'Denied metadata update.');
+        throw new Error('You do not have permission to update this document.');
+      }
+
+      const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (patch.category !== undefined) cleanPatch.category = patch.category.trim().slice(0, 80) || 'Other';
+      if (patch.description !== undefined) cleanPatch.description = patch.description.trim().slice(0, 2000);
+      if (patch.tags !== undefined) {
+        cleanPatch.tags = patch.tags.map((t) => t.trim().slice(0, 32)).filter(Boolean).slice(0, MAX_TAGS_PER_DOCUMENT);
+      }
+      if (patch.associations !== undefined) {
+        cleanPatch.associations = patch.associations.slice(0, MAX_ASSOCIATIONS_PER_DOCUMENT);
+      }
+
+      await updateDoc(doc(db, 'documents', docId), cleanPatch);
+      const nowIso = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        documents: prev.documents.map((d) =>
+          d.id === docId
+            ? {
+                ...d,
+                ...(patch.category !== undefined ? { category: String(cleanPatch.category) } : {}),
+                ...(patch.description !== undefined ? { description: String(cleanPatch.description) } : {}),
+                ...(patch.tags !== undefined ? { tags: cleanPatch.tags as string[] } : {}),
+                ...(patch.associations !== undefined ? { associations: cleanPatch.associations as DocumentAssociation[] } : {}),
+                updatedAt: nowIso,
+              }
+            : d
+        ),
+      }));
+      appendAudit('DOCUMENT_UPDATED', 'Document', docId, target.fileName, 'Updated document metadata/associations.');
+      showToast('Document details updated');
+    },
+    [state.documents, currentUser, appendAudit, showToast]
+  );
+
+  const archiveDocumentRecord = useCallback(
+    async (docId: string) => {
+      const target = state.documents.find((d) => d.id === docId);
+      if (!target) return;
+      if (!canEditDocument(currentUser.role, currentUser.uid, target)) {
+        appendAudit('DOCUMENT_ACCESS_DENIED', 'Document', docId, target.fileName, 'Denied archive attempt.');
+        throw new Error('You do not have permission to archive this document.');
+      }
+      await updateDoc(doc(db, 'documents', docId), { archived: true, updatedAt: serverTimestamp() });
+      setState((prev) => ({
+        ...prev,
+        documents: prev.documents.map((d) => (d.id === docId ? { ...d, archived: true } : d)),
+      }));
+      appendAudit('DOCUMENT_DELETED', 'Document', docId, target.fileName, 'Archived document record.');
+      showToast(`Archived ${target.fileName}`, 'info');
+    },
+    [state.documents, currentUser, appendAudit, showToast]
+  );
+
+  const deleteDocumentRecord = useCallback(
+    async (docId: string) => {
+      const target = state.documents.find((d) => d.id === docId);
+      if (!target) return;
+      if (!canDeleteDocument(currentUser.role)) {
+        appendAudit('DOCUMENT_ACCESS_DENIED', 'Document', docId, target.fileName, 'Non-admin delete attempt denied.');
+        throw new Error('Only Administrators can permanently delete documents.');
+      }
+      // Best-effort storage deletion followed by Firestore metadata cleanup
+      try {
+        await deleteObject(storageRef(storage, target.storagePath));
+      } catch {
+        // Proceed if object was already missing
+      }
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'documents', docId));
+      await batch.commit();
+      setState((prev) => ({
+        ...prev,
+        documents: prev.documents.filter((d) => d.id !== docId),
+      }));
+      appendAudit('DOCUMENT_DELETED', 'Document', docId, target.fileName, `Permanently deleted v${target.versionNumber}.`);
+      showToast(`Deleted ${target.fileName}`, 'info');
+    },
+    [state.documents, currentUser, appendAudit, showToast]
+  );
+
+  const fetchDocumentBytes = useCallback(async (docRecord: CrmDocument): Promise<Uint8Array> => {
+    const objectRef = storageRef(storage, docRecord.storagePath);
+    const buffer = await getBytes(objectRef);
+    return new Uint8Array(buffer);
+  }, []);
+
+  const downloadDocumentFile = useCallback(
+    async (docRecord: CrmDocument) => {
+      try {
+        const bytes = await fetchDocumentBytes(docRecord);
+        const blob = new Blob([bytes.slice()], { type: docRecord.mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = docRecord.originalFileName || docRecord.fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        appendAudit(
+          'DOCUMENT_DOWNLOADED',
+          'Document',
+          docRecord.id,
+          docRecord.fileName,
+          `Downloaded v${docRecord.versionNumber} (${docRecord.fileExtension.toUpperCase()}).`
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unable to download file.';
+        showToast(msg, 'error');
+        throw err;
+      }
+    },
+    [fetchDocumentBytes, appendAudit, showToast]
+  );
+
+  const logDocumentAccessDenied = useCallback(
+    async (docLabel: string, docId: string, reason: string) => {
+      appendAudit('DOCUMENT_ACCESS_DENIED', 'Document', docId, docLabel, reason);
+    },
+    [appendAudit]
+  );
+
+  const updateDocumentCategories = useCallback(
+    async (categories: string[]) => {
+      if (currentUser.role !== 'Administrator') {
+        throw new Error('Only Administrators can manage document categories.');
+      }
+      const clean = Array.from(
+        new Set(categories.map((c) => c.trim().slice(0, 60)).filter(Boolean))
+      );
+      if (clean.length === 0) {
+        throw new Error('At least one document category is required.');
+      }
+      await setDoc(doc(db, 'config', 'document_categories'), {
+        configKey: 'document_categories',
+        categories: clean,
+        updatedBy: currentUser.uid,
+        updatedAt: serverTimestamp(),
+      });
+      setState((prev) => ({ ...prev, documentCategories: clean }));
+      appendAudit('Settings Updated', 'Config', 'document_categories', 'Document Categories', `Updated ${clean.length} categories.`);
+      showToast('Document categories updated');
+    },
+    [currentUser, appendAudit, showToast]
+  );
+
   const value: CrmContextValue = {
     mode,
     authReady,
@@ -2603,6 +3134,14 @@ export function CrmProvider({ children }: { children: React.ReactNode }) {
     addServiceOffering,
     addTemplate,
     updateSettings,
+    uploadDocument,
+    updateDocumentMetadata,
+    archiveDocumentRecord,
+    deleteDocumentRecord,
+    fetchDocumentBytes,
+    downloadDocumentFile,
+    logDocumentAccessDenied,
+    updateDocumentCategories,
   };
 
   return <CrmContext.Provider value={value}>{children}</CrmContext.Provider>;

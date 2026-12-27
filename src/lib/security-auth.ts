@@ -425,6 +425,8 @@ export function canAccessRoute(
         permissions.viewExecutiveDashboard ||
         role === 'Business Development Manager'
       );
+    case 'documents':
+      return true;
     default:
       return true;
   }

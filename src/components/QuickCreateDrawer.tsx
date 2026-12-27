@@ -375,11 +375,11 @@ export function QuickCreateDrawer({
               <input className={inputCls} value={compWebsite} onChange={(e) => setCompWebsite(e.target.value)} placeholder="https://example.com" />
             </Field>
             {dupMatches.length > 0 && (
-              <div className="p-3 rounded-[7px] border border-[#e7dfc9] bg-[#f8f4e9] text-xs text-[#806c42] flex items-start gap-2">
+              <div className="p-3 rounded-[7px] border border-[#e5d7bd] bg-[#f8f2e6] text-xs text-[#8a6128] flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold">Possible duplicate detected</p>
-                  <p className="text-[11px] text-[#6b5a36] mt-0.5">
+                  <p className="text-[11px] text-[#714f20] mt-0.5">
                     Matches {dupMatches.map((m) => `${m.company.name} (${m.reason})`).join(', ')}.
                   </p>
                 </div>
@@ -498,9 +498,9 @@ export function QuickCreateDrawer({
                 <input type="number" min={0} max={100} className={`${inputCls} font-mono tabular-nums`} value={oppProb} onChange={(e) => setOppProb(e.target.value)} />
               </Field>
             </div>
-            <div className="flex items-center justify-between px-3 py-2 rounded-[7px] border border-[#dbe8d6] bg-[#edf4e8] text-xs">
-              <span className="font-medium text-[#344b39]">Calculated Weighted Value</span>
-              <span className="font-bold text-[#174c3b] tabular-nums">
+            <div className="flex items-center justify-between px-3 py-2 rounded-[7px] border border-[#e6c8bf] bg-[#f8ece8] text-xs">
+              <span className="font-medium text-[#35322e]">Calculated Weighted Value</span>
+              <span className="font-bold text-[#b7472a] tabular-nums">
                 ${weightedPreview.toLocaleString()}
               </span>
             </div>
@@ -540,8 +540,8 @@ export function QuickCreateDrawer({
                 <option value="Low">Low</option>
               </select>
             </Field>
-            <label className="flex items-center gap-2 text-xs font-medium text-[#344b39] cursor-pointer">
-              <input type="checkbox" checked={taskFollowUp} onChange={(e) => setTaskFollowUp(e.target.checked)} className="accent-[#174c3b]" />
+            <label className="flex items-center gap-2 text-xs font-medium text-[#35322e] cursor-pointer">
+              <input type="checkbox" checked={taskFollowUp} onChange={(e) => setTaskFollowUp(e.target.checked)} className="accent-[#b7472a]" />
               <span>Track as a business development follow-up</span>
             </label>
             <Field label="Notes">

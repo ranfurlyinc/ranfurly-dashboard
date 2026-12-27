@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Printer, History } from 'lucide-react';
 import type { ContractStatus, Proposal, ProposalStatus, ProposalType } from '../../types/crm';
 import { useCrm } from '../../store/crm-context';
+import { DocumentSection } from '../documents/DocumentSection';
 import { formatCurrency, formatShortDate } from '../../lib/crm-logic';
 import {
   EmptyState,
@@ -186,7 +187,7 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
         />
       ) : (
       <div className="grid lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-4 border border-[#dce5dc] rounded-md bg-[#ffffff] divide-y divide-[#dce5dc] self-start no-print">
+        <div className="lg:col-span-4 border border-[#e0e0e0] rounded-md bg-[#ffffff] divide-y divide-[#e0e0e0] self-start no-print">
           {activeProposals.map((p) => {
             const comp = state.companies.find((c) => c.id === p.companyId);
             return (
@@ -194,16 +195,16 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
                 key={p.id}
                 type="button"
                 onClick={() => setSelectedId(p.id)}
-                className={`w-full text-left p-4 transition-colors cursor-pointer ${active?.id === p.id ? 'bg-[#edf4e8]' : 'hover:bg-[#eef3ed]'}`}
+                className={`w-full text-left p-4 transition-colors cursor-pointer ${active?.id === p.id ? 'bg-[#f8ece8]' : 'hover:bg-[#eeece9]'}`}
               >
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-mono text-[#68766e]">{p.proposalCode} · v{p.version}</span>
+                  <span className="font-mono text-[#6e6c69]">{p.proposalCode} · v{p.version}</span>
                   <StatusText label={p.status} tone={statusToneForStage(p.status)} />
                 </div>
-                <p className="text-xs font-medium text-[#15231f] mt-1">{p.title}</p>
-                <div className="flex items-center justify-between mt-1.5 text-[11px] text-[#53615a]">
+                <p className="text-xs font-medium text-[#212121] mt-1">{p.title}</p>
+                <div className="flex items-center justify-between mt-1.5 text-[11px] text-[#505050]">
                   <span>{comp?.name}</span>
-                  <span className="font-mono text-[#15231f]">{formatCurrency(p.amount)}</span>
+                  <span className="font-mono text-[#212121]">{formatCurrency(p.amount)}</span>
                 </div>
               </button>
             );
@@ -212,19 +213,19 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
 
         <div className="lg:col-span-8">
           {active && (
-            <div className="print-sheet border border-[#dce5dc] rounded-md bg-[#ffffff] p-6 sm:p-8 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#dce5dc] pb-5">
+            <div className="print-sheet border border-[#e0e0e0] rounded-md bg-[#ffffff] p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-[#e0e0e0] pb-5">
                 <div>
-                  <p className="text-xs font-mono text-[#174c3b]">
+                  <p className="text-xs font-mono text-[#b7472a]">
                     RanFurly Systems, Inc. · {active.proposalCode} · Version {active.version}
                   </p>
-                  <h2 className="font-display text-xl font-semibold text-[#15231f] mt-1">{active.title}</h2>
-                  <p className="text-xs text-[#53615a] mt-1">
+                  <h2 className="font-display text-xl font-semibold text-[#212121] mt-1">{active.title}</h2>
+                  <p className="text-xs text-[#505050] mt-1">
                     {active.proposalType} · Prepared {active.prepDate} · Valid through {active.validityDate}
                   </p>
                 </div>
                 <div className="text-left sm:text-right shrink-0">
-                  <p className="font-mono text-2xl font-semibold text-[#15231f] tabular-nums">{formatCurrency(active.amount)}</p>
+                  <p className="font-mono text-2xl font-semibold text-[#212121] tabular-nums">{formatCurrency(active.amount)}</p>
                   <div className="mt-2 flex items-center gap-2 sm:justify-end no-print">
                     <select
                       aria-label="Proposal status"
@@ -234,7 +235,7 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
                         if (next === 'Approved' && !permissions.approveCommercial) return;
                         updateProposal(active.id, { status: next });
                       }}
-                      className="px-2 py-1 text-xs bg-[#f5f7f5] border border-[#c9d8c7] rounded text-[#15231f]"
+                      className="px-2 py-1 text-xs bg-[#f7f5f2] border border-[#d4d0cb] rounded text-[#212121]"
                     >
                       {PROPOSAL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
@@ -259,10 +260,20 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
                   ['Next Steps', active.sections.nextSteps],
                 ].map(([heading, content]) => (
                   <div key={heading} className="space-y-1">
-                    <p className="text-[#68766e] font-medium">{heading}</p>
-                    <p className="text-[#344b39]">{content || '—'}</p>
+                    <p className="text-[#6e6c69] font-medium">{heading}</p>
+                    <p className="text-[#35322e]">{content || '—'}</p>
                   </div>
                 ))}
+              </div>
+              <div className="pt-4 border-t border-[#e0e0e0]">
+                <DocumentSection
+                  moduleType="proposal"
+                  entityId={active.id}
+                  entityLabel={`${active.proposalCode} · ${active.title} (v${active.version})`}
+                  companyId={active.companyId}
+                  title="Proposal Documents & Revisions"
+                  compact
+                />
               </div>
             </div>
           )}
@@ -282,7 +293,7 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
           <Field label="Updated Executive Summary">
             <textarea className={textareaCls} value={revExec} onChange={(e) => setRevExec(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setReviseOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton
               onClick={() => {
@@ -306,21 +317,21 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
       <Modal open={historyOpen} onClose={() => setHistoryOpen(false)} title="Proposal Version History">
         {active && (
           <div className="space-y-3 text-xs">
-            <div className="p-3 border border-[#174c3b]/40 bg-[#174c3b]/10 rounded-md flex justify-between">
+            <div className="p-3 border border-[#b7472a]/40 bg-[#b7472a]/10 rounded-md flex justify-between">
               <div>
-                <p className="font-semibold text-[#15231f]">Version {active.version} (Current)</p>
-                <p className="text-[#53615a] mt-0.5">{active.status}</p>
+                <p className="font-semibold text-[#212121]">Version {active.version} (Current)</p>
+                <p className="text-[#505050] mt-0.5">{active.status}</p>
               </div>
-              <span className="font-mono font-semibold text-[#174c3b]">{formatCurrency(active.amount)}</span>
+              <span className="font-mono font-semibold text-[#b7472a]">{formatCurrency(active.amount)}</span>
             </div>
             {active.versionHistory.map((v) => (
-              <div key={v.version} className="p-3 border border-[#dce5dc] rounded-md flex justify-between">
+              <div key={v.version} className="p-3 border border-[#e0e0e0] rounded-md flex justify-between">
                 <div>
-                  <p className="font-medium text-[#15231f]">Version {v.version} · {v.status}</p>
-                  <p className="text-[#53615a] mt-0.5">{v.summary}</p>
-                  <p className="text-[11px] font-mono text-[#68766e] mt-0.5">Saved by {v.savedBy} on {formatShortDate(v.savedAt)}</p>
+                  <p className="font-medium text-[#212121]">Version {v.version} · {v.status}</p>
+                  <p className="text-[#505050] mt-0.5">{v.summary}</p>
+                  <p className="text-[11px] font-mono text-[#6e6c69] mt-0.5">Saved by {v.savedBy} on {formatShortDate(v.savedAt)}</p>
                 </div>
-                <span className="font-mono text-[#344b39]">{formatCurrency(v.amount)}</span>
+                <span className="font-mono text-[#35322e]">{formatCurrency(v.amount)}</span>
               </div>
             ))}
           </div>
@@ -366,7 +377,7 @@ export function ProposalsView({ documentsMode = false }: { documentsMode?: boole
           <Field label="Executive Summary"><textarea className={textareaCls} value={form.executiveSummary} onChange={(e) => setForm({ ...form, executiveSummary: e.target.value })} /></Field>
           <Field label="Scope of Work"><textarea className={textareaCls} value={form.scopeOfWork} onChange={(e) => setForm({ ...form, scopeOfWork: e.target.value })} /></Field>
           <Field label="Deliverables"><input className={inputCls} value={form.deliverables} onChange={(e) => setForm({ ...form, deliverables: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setCreateOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Create Draft Proposal</PrimaryButton>
           </div>
@@ -458,21 +469,21 @@ export function NegotiationsView() {
         {state.negotiations.map((n) => {
           const comp = state.companies.find((c) => c.id === n.companyId);
           return (
-            <div key={n.id} className="border border-[#dce5dc] rounded-md bg-[#ffffff] p-5 text-xs space-y-3">
-              <div className="flex items-center justify-between border-b border-[#dce5dc] pb-3">
+            <div key={n.id} className="border border-[#e0e0e0] rounded-md bg-[#ffffff] p-5 text-xs space-y-3">
+              <div className="flex items-center justify-between border-b border-[#e0e0e0] pb-3">
                 <div>
-                  <p className="font-display text-sm font-semibold text-[#15231f]">{comp?.name}</p>
-                  <p className="text-[#68766e] font-mono mt-0.5">Decision Target: {n.expectedDecisionDate}</p>
+                  <p className="font-display text-sm font-semibold text-[#212121]">{comp?.name}</p>
+                  <p className="text-[#6e6c69] font-mono mt-0.5">Decision Target: {n.expectedDecisionDate}</p>
                 </div>
                 <div className="text-right">
-                  <p className="font-mono text-base font-semibold text-[#174c3b]">{formatCurrency(n.revisedPricing)}</p>
+                  <p className="font-mono text-base font-semibold text-[#b7472a]">{formatCurrency(n.revisedPricing)}</p>
                   <StatusText label={n.status} tone={statusToneForStage(n.status)} />
                 </div>
               </div>
               <div className="grid md:grid-cols-3 gap-4">
-                <div><p className="text-[#68766e] mb-1">Client Feedback</p><p className="text-[#15231f]">{n.clientFeedback}</p></div>
-                <div><p className="text-[#68766e] mb-1">Scope Changes</p><p className="text-[#15231f]">{n.scopeChanges || '—'}</p></div>
-                <div><p className="text-[#68766e] mb-1">Pending Approvals</p><p className="text-[#806c42]">{n.pendingApprovals || 'None'}</p></div>
+                <div><p className="text-[#6e6c69] mb-1">Client Feedback</p><p className="text-[#212121]">{n.clientFeedback}</p></div>
+                <div><p className="text-[#6e6c69] mb-1">Scope Changes</p><p className="text-[#212121]">{n.scopeChanges || '—'}</p></div>
+                <div><p className="text-[#6e6c69] mb-1">Pending Approvals</p><p className="text-[#8a6128]">{n.pendingApprovals || 'None'}</p></div>
               </div>
             </div>
           );
@@ -520,7 +531,7 @@ export function NegotiationsView() {
           <Field label="Client Feedback"><textarea className={textareaCls} value={form.clientFeedback} onChange={(e) => setForm({ ...form, clientFeedback: e.target.value })} /></Field>
           <Field label="Scope Changes"><input className={inputCls} value={form.scopeChanges} onChange={(e) => setForm({ ...form, scopeChanges: e.target.value })} /></Field>
           <Field label="Pending Approvals"><input className={inputCls} value={form.pendingApprovals} onChange={(e) => setForm({ ...form, pendingApprovals: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save</PrimaryButton>
           </div>
@@ -608,10 +619,10 @@ export function ContractsView() {
           onAction={permissions.manageContracts ? () => setOpen(true) : undefined}
         />
       ) : (
-      <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
+      <div className="border border-[#e0e0e0] rounded-md bg-[#ffffff] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+            <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
               <tr>
                 <th className="text-left font-medium px-4 py-2.5">Contract ID</th>
                 <th className="text-left font-medium px-4 py-2.5">Company</th>
@@ -621,23 +632,23 @@ export function ContractsView() {
                 <th className="text-left font-medium px-4 py-2.5">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#dce5dc]">
+            <tbody className="divide-y divide-[#e0e0e0]">
               {state.contracts.map((c) => {
                 const comp = state.companies.find((x) => x.id === c.companyId);
                 return (
-                  <tr key={c.id} className="hover:bg-[#eef3ed]">
-                    <td className="px-4 py-3 font-mono text-[#15231f]">{c.contractCode}</td>
-                    <td className="px-4 py-3 text-[#344b39]">{comp?.name}</td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#174c3b]">{formatCurrency(c.value)}</td>
-                    <td className="px-4 py-3 font-mono text-[#53615a]">{c.purchaseOrder || '—'}</td>
-                    <td className="px-4 py-3 text-[#53615a] font-mono">{c.startDate} → {c.endDate}</td>
+                  <tr key={c.id} className="hover:bg-[#eeece9]">
+                    <td className="px-4 py-3 font-mono text-[#212121]">{c.contractCode}</td>
+                    <td className="px-4 py-3 text-[#35322e]">{comp?.name}</td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-[#b7472a]">{formatCurrency(c.value)}</td>
+                    <td className="px-4 py-3 font-mono text-[#505050]">{c.purchaseOrder || '—'}</td>
+                    <td className="px-4 py-3 text-[#505050] font-mono">{c.startDate} → {c.endDate}</td>
                     <td className="px-4 py-3">
                       {permissions.manageContracts ? (
                         <select
                           aria-label={`Update status for ${c.contractCode}`}
                           value={c.status}
                           onChange={(e) => updateContract(c.id, { status: e.target.value as ContractStatus })}
-                          className="px-2 py-1 text-xs bg-[#f5f7f5] border border-[#dce5dc] rounded text-[#15231f]"
+                          className="px-2 py-1 text-xs bg-[#f7f5f2] border border-[#e0e0e0] rounded text-[#212121]"
                         >
                           {['Draft', 'Legal Review', 'Pending Signature', 'Active', 'Completed', 'Terminated'].map((s) => (
                             <option key={s} value={s}>{s}</option>
@@ -690,7 +701,7 @@ export function ContractsView() {
           </div>
           <Field label="Signed Document Filename"><input className={inputCls} value={form.signedDocName} onChange={(e) => setForm({ ...form, signedDocName: e.target.value })} /></Field>
           <Field label="Payment Terms"><input className={inputCls} value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} /></Field>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Save Contract</PrimaryButton>
           </div>

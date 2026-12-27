@@ -162,7 +162,8 @@ export type NavRouteId =
   | 'admin-pipeline'
   | 'admin-templates'
   | 'admin-settings'
-  | 'admin-audit';
+  | 'admin-audit'
+  | 'documents';
 
 export interface PermissionSet {
   viewExecutiveDashboard: boolean;
@@ -678,6 +679,64 @@ export interface AuditLog {
   createdAt: string;
 }
 
+export type DocumentExtension = 'docx' | 'md' | 'txt' | 'pdf';
+
+export type DocumentProcessingStatus = 'Pending' | 'Processing' | 'Completed' | 'Failed';
+
+export type DocumentModuleType =
+  | 'company'
+  | 'research'
+  | 'assessment'
+  | 'opportunity'
+  | 'proposal'
+  | 'meeting'
+  | 'outreach'
+  | 'handover'
+  | 'client'
+  | 'task';
+
+export type DocumentAccessClassification = 'Standard' | 'Commercial' | 'Delivery' | 'Restricted';
+
+export interface DocumentAssociation {
+  entityType: DocumentModuleType;
+  entityId: string;
+  entityLabel: string;
+  companyId?: string;
+}
+
+export interface CrmDocument {
+  id: string;
+  documentGroupId: string;
+  fileName: string;
+  originalFileName: string;
+  fileExtension: DocumentExtension;
+  mimeType: string;
+  fileSize: number;
+  storagePath: string;
+  category: string;
+  description: string;
+  tags: string[];
+  uploadedBy: string;
+  uploadedByName: string;
+  uploadedAt: string;
+  updatedAt: string;
+  versionNumber: number;
+  parentDocumentId?: string;
+  isLatest: boolean;
+  associatedEntityType: DocumentModuleType;
+  associatedEntityId: string;
+  associatedEntityLabel: string;
+  companyId?: string;
+  associations: DocumentAssociation[];
+  accessClassification: DocumentAccessClassification;
+  processingStatus: DocumentProcessingStatus;
+  processingError?: string;
+  extractedText?: string;
+  archived: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface CrmState {
   teamMembers: TeamMember[];
   invitations?: InvitationRecord[];
@@ -695,6 +754,8 @@ export interface CrmState {
   tasks: CrmTask[];
   handovers: ProjectHandover[];
   clientAccounts: ClientAccount[];
+  documents: CrmDocument[];
+  documentCategories: string[];
   auditLogs: AuditLog[];
   pipelineConfig: PipelineStageConfig[];
   serviceCategories: ServiceCategoryConfig[];

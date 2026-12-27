@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Archive } from 'lucide-react';
-import type { PriorityLevel, TaskStatus } from '../../types/crm';
+import { Plus, Archive, Paperclip } from 'lucide-react';
+import type { CrmTask, PriorityLevel, TaskStatus } from '../../types/crm';
 import { useCrm } from '../../store/crm-context';
+import { DocumentSection } from '../documents/DocumentSection';
 import { formatShortDate } from '../../lib/crm-logic';
 import {
   EmptyState,
@@ -27,6 +28,7 @@ export function TasksView({
   const { state, currentUser, addTask, updateTask, archiveTask, showToast } = useCrm();
   const [layout, setLayout] = useState<'list' | 'kanban'>('list');
   const [open, setOpen] = useState(false);
+  const [docTask, setDocTask] = useState<CrmTask | null>(null);
 
   const activeCompanies = useMemo(() => state.companies.filter((c) => !c.archived), [state.companies]);
 
@@ -104,9 +106,9 @@ export function TasksView({
         description={titleMap.desc}
         actions={
           <>
-            <div className="flex items-center gap-0.5 p-1 bg-[#ffffff] border border-[#dce5dc] rounded-md">
-              <button type="button" onClick={() => setLayout('list')} className={`px-2.5 py-1 text-xs rounded cursor-pointer ${layout === 'list' ? 'bg-[#174c3b]/20 text-[#174c3b]' : 'text-[#53615a]'}`}>List</button>
-              <button type="button" onClick={() => setLayout('kanban')} className={`px-2.5 py-1 text-xs rounded cursor-pointer ${layout === 'kanban' ? 'bg-[#174c3b]/20 text-[#174c3b]' : 'text-[#53615a]'}`}>Board</button>
+            <div className="flex items-center gap-0.5 p-1 bg-[#ffffff] border border-[#e0e0e0] rounded-md">
+              <button type="button" onClick={() => setLayout('list')} className={`px-2.5 py-1 text-xs rounded cursor-pointer ${layout === 'list' ? 'bg-[#b7472a]/20 text-[#b7472a]' : 'text-[#505050]'}`}>List</button>
+              <button type="button" onClick={() => setLayout('kanban')} className={`px-2.5 py-1 text-xs rounded cursor-pointer ${layout === 'kanban' ? 'bg-[#b7472a]/20 text-[#b7472a]' : 'text-[#505050]'}`}>Board</button>
             </div>
             <PrimaryButton onClick={() => setOpen(true)}>
               <Plus className="w-3.5 h-3.5" />
@@ -125,10 +127,10 @@ export function TasksView({
             onAction={() => setOpen(true)}
           />
         ) : (
-        <div className="border border-[#dce5dc] rounded-md bg-[#ffffff] overflow-hidden">
+        <div className="border border-[#e0e0e0] rounded-md bg-[#ffffff] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-[#f3f5f1] text-[#53615a] border-b border-[#dce5dc]">
+              <thead className="bg-[#eeece9] text-[#505050] border-b border-[#e0e0e0]">
                 <tr>
                   <th className="text-left font-medium px-4 py-2.5">Task</th>
                   <th className="text-left font-medium px-4 py-2.5">Assignee</th>
@@ -138,20 +140,20 @@ export function TasksView({
                   <th className="text-right font-medium px-4 py-2.5">Archive</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#dce5dc]">
+              <tbody className="divide-y divide-[#e0e0e0]">
                 {tasks.map((t) => {
                   const owner = state.teamMembers.find((m) => m.id === t.assignedToId);
                   const comp = state.companies.find((c) => c.id === t.companyId);
                   const overdue = t.status !== 'Completed' && t.status !== 'Cancelled' && t.dueDate < new Date().toISOString().slice(0, 10);
                   return (
-                    <tr key={t.id} className="hover:bg-[#eef3ed]">
+                    <tr key={t.id} className="hover:bg-[#eeece9]">
                       <td className="px-4 py-3">
-                        <p className={`font-medium ${t.status === 'Completed' ? 'line-through text-[#68766e]' : 'text-[#15231f]'}`}>{t.title}</p>
-                        <p className="text-[11px] text-[#68766e]">{comp?.name || 'Internal'} · {t.isFollowUp ? 'Follow-up' : 'Task'}</p>
+                        <p className={`font-medium ${t.status === 'Completed' ? 'line-through text-[#6e6c69]' : 'text-[#212121]'}`}>{t.title}</p>
+                        <p className="text-[11px] text-[#6e6c69]">{comp?.name || 'Internal'} · {t.isFollowUp ? 'Follow-up' : 'Task'}</p>
                       </td>
-                      <td className="px-4 py-3 text-[#53615a] whitespace-nowrap">{owner?.fullName}</td>
+                      <td className="px-4 py-3 text-[#505050] whitespace-nowrap">{owner?.fullName}</td>
                       <td className="px-4 py-3"><StatusText label={t.priority} tone={statusToneForStage(t.priority)} /></td>
-                      <td className={`px-4 py-3 font-mono tabular-nums whitespace-nowrap ${overdue ? 'text-[#9a3c35]' : 'text-[#53615a]'}`}>
+                      <td className={`px-4 py-3 font-mono tabular-nums whitespace-nowrap ${overdue ? 'text-[#9a2f2a]' : 'text-[#505050]'}`}>
                         {formatShortDate(t.dueDate)}{overdue ? ' · Overdue' : ''}
                       </td>
                       <td className="px-4 py-3">
@@ -159,15 +161,26 @@ export function TasksView({
                           aria-label={`Status for ${t.title}`}
                           value={t.status}
                           onChange={(e) => updateTask(t.id, { status: e.target.value as TaskStatus })}
-                          className="px-2 py-1 text-xs bg-[#f5f7f5] border border-[#dce5dc] rounded text-[#15231f]"
+                          className="px-2 py-1 text-xs bg-[#f7f5f2] border border-[#e0e0e0] rounded text-[#212121]"
                         >
                           {TASK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <button type="button" aria-label={`Archive ${t.title}`} onClick={() => archiveTask(t.id)} className="p-1 text-[#68766e] hover:text-[#9a3c35] cursor-pointer">
-                          <Archive className="w-3.5 h-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Documents for ${t.title}`}
+                            title="Attach or view documents"
+                            onClick={() => setDocTask(t)}
+                            className="p-1 text-[#6e6c69] hover:text-[#b7472a] cursor-pointer"
+                          >
+                            <Paperclip className="w-3.5 h-3.5" />
+                          </button>
+                          <button type="button" aria-label={`Archive ${t.title}`} onClick={() => archiveTask(t.id)} className="p-1 text-[#6e6c69] hover:text-[#9a2f2a] cursor-pointer">
+                            <Archive className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -183,18 +196,18 @@ export function TasksView({
             {TASK_STATUSES.map((st) => {
               const col = tasks.filter((t) => t.status === st);
               return (
-                <div key={st} className="border border-[#dce5dc] rounded-md bg-[#f3f5f1] p-3 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-semibold border-b border-[#dce5dc] pb-2">
+                <div key={st} className="border border-[#e0e0e0] rounded-md bg-[#eeece9] p-3 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs font-semibold border-b border-[#e0e0e0] pb-2">
                     <span>{st}</span>
-                    <span className="font-mono text-[#68766e]">{col.length}</span>
+                    <span className="font-mono text-[#6e6c69]">{col.length}</span>
                   </div>
                   {col.length === 0 ? (
-                    <p className="text-[11px] text-[#88a98e] py-4 text-center">No tasks</p>
+                    <p className="text-[11px] text-[#b3b1ae] py-4 text-center">No tasks</p>
                   ) : (
                     col.map((t) => (
-                      <div key={t.id} className="border border-[#dce5dc] rounded bg-[#fbfcfb] p-3 text-xs space-y-1.5">
-                        <p className="font-medium text-[#15231f]">{t.title}</p>
-                        <p className="text-[11px] font-mono text-[#68766e]">Due {t.dueDate}</p>
+                      <div key={t.id} className="border border-[#e0e0e0] rounded bg-[#faf9f7] p-3 text-xs space-y-1.5">
+                        <p className="font-medium text-[#212121]">{t.title}</p>
+                        <p className="text-[11px] font-mono text-[#6e6c69]">Due {t.dueDate}</p>
                         <StatusText label={t.priority} tone={statusToneForStage(t.priority)} />
                       </div>
                     ))
@@ -229,15 +242,32 @@ export function TasksView({
             <Field label="Due Date"><input type="date" className={inputCls} value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></Field>
           </div>
           <Field label="Description"><textarea className={textareaCls} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
-          <label className="flex items-center gap-2 text-xs text-[#344b39]">
-            <input type="checkbox" checked={form.isFollowUp} onChange={(e) => setForm({ ...form, isFollowUp: e.target.checked })} className="accent-[#174c3b]" />
+          <label className="flex items-center gap-2 text-xs text-[#35322e]">
+            <input type="checkbox" checked={form.isFollowUp} onChange={(e) => setForm({ ...form, isFollowUp: e.target.checked })} className="accent-[#b7472a]" />
             <span>Mark as follow-up</span>
           </label>
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#dfe6e1]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-[#e0e0e0]">
             <SecondaryButton onClick={() => setOpen(false)}>Cancel</SecondaryButton>
             <PrimaryButton type="submit">Create Task</PrimaryButton>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(docTask)}
+        onClose={() => setDocTask(null)}
+        title="Task Documents"
+        subtitle={docTask?.title || ''}
+      >
+        {docTask && (
+          <DocumentSection
+            moduleType="task"
+            entityId={docTask.id}
+            entityLabel={docTask.title}
+            companyId={docTask.companyId}
+            title="Attached Files"
+          />
+        )}
       </Modal>
     </div>
   );

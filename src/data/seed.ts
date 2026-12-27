@@ -1,4 +1,5 @@
 import type { CrmState, PipelineStageConfig, ServiceCategoryConfig, DocumentTemplate } from '../types/crm';
+import { INITIAL_DOCUMENT_CATEGORIES } from '../lib/documents';
 
 export const DEFAULT_PIPELINE_CONFIG: PipelineStageConfig[] = [
   { stage: 'New Prospect', order: 1, description: 'Initial organization identified matching RanFurly ICP.', entryCriteria: 'Company name, website, and industry logged.', exitCriteria: 'Account owner assigned and domain checked for duplicates.', defaultOwnerRole: 'Research Analyst', expectedNextAction: 'Begin company intelligence research', defaultProbability: 5 },
@@ -114,6 +115,8 @@ export function createSeedState(): CrmState {
   const now = '2026-12-21T08:00:00.000Z';
 
   return {
+    documents: [],
+    documentCategories: [...INITIAL_DOCUMENT_CATEGORIES],
     teamMembers: [
       { id: 'tm-admin', uid: 'tm-admin', fullName: 'Tariq Mahmood', title: 'Managing Director', department: 'Executive', role: 'Administrator', initials: 'TM', active: true, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: now },
       { id: 'tm-exec', uid: 'tm-exec', fullName: 'Claire Bennett', title: 'VP of Strategy', department: 'Management', role: 'Management', initials: 'CB', active: true, createdAt: '2026-01-05T09:00:00.000Z', updatedAt: now },

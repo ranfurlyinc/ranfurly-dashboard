@@ -54,16 +54,17 @@ import {
   AdminTeamView,
   AdminTemplatesView,
 } from './components/views/AdminViews';
+import { DocumentsLibraryView } from './components/views/DocumentsLibraryView';
 
 function RouteDeniedState({ role }: { role: string }) {
   return (
-    <div className="max-w-lg mx-auto mt-16 bg-white border border-[#dce5dc] rounded-[9px] p-8 text-center">
-      <div className="w-10 h-10 rounded-[7px] bg-[#fbf1f0] border border-[#e6c2be] text-[#9a3c35] flex items-center justify-center mx-auto mb-4">
+    <div className="max-w-lg mx-auto mt-16 bg-white border border-[#e0e0e0] rounded-[9px] p-8 text-center">
+      <div className="w-10 h-10 rounded-[7px] bg-[#fbf1f0] border border-[#e6c2be] text-[#9a2f2a] flex items-center justify-center mx-auto mb-4">
         <Lock className="w-4 h-4" />
       </div>
-      <h2 className="font-display text-lg font-bold text-[#15231f]">Restricted Module</h2>
-      <p className="text-xs text-[#53615a] mt-2 leading-relaxed">
-        Your current role (<span className="font-semibold text-[#15231f]">{role}</span>) does not have permission to access this module. Contact a RanFurly administrator if you require elevated access.
+      <h2 className="font-display text-lg font-bold text-[#212121]">Restricted Module</h2>
+      <p className="text-xs text-[#505050] mt-2 leading-relaxed">
+        Your current role (<span className="font-semibold text-[#212121]">{role}</span>) does not have permission to access this module. Contact a RanFurly administrator if you require elevated access.
       </p>
     </div>
   );
@@ -86,9 +87,9 @@ function CrmWorkspace() {
   // Never mount the CRM shell or expose data until authorization succeeds
   if (!authReady || mode === 'loading') {
     return (
-      <div className="min-h-screen bg-[#f5f7f5] flex flex-col items-center justify-center gap-4 px-6">
+      <div className="min-h-screen bg-[#f7f5f2] flex flex-col items-center justify-center gap-4 px-6">
         <RanFurlyLogo variant="light" height={28} />
-        <p className="text-xs font-medium text-[#53615a]">Verifying workspace authorization...</p>
+        <p className="text-xs font-medium text-[#505050]">Verifying workspace authorization...</p>
       </div>
     );
   }
@@ -149,6 +150,8 @@ function CrmWorkspace() {
         return <ResearchReportsView />;
       case 'assessments':
         return <AssessmentsView />;
+      case 'documents':
+        return <DocumentsLibraryView onNavigate={navigate} onOpenCompany={openCompany} />;
       case 'opportunities':
         return <OpportunitiesView onOpenCompany={openCompany} />;
       case 'stakeholder-maps':

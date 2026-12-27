@@ -831,6 +831,117 @@ service cloud.firestore {
       allow delete: if isValidId(configId) && isAdmin();
     }
 
+    // ---- Document Management Metadata (Binaries live in Firebase Storage; never in Firestore) ----
+    function isValidDocumentModule(moduleType) {
+      return moduleType in [
+        'company', 'research', 'assessment', 'opportunity',
+        'proposal', 'meeting', 'outreach', 'handover', 'client', 'task'
+      ];
+    }
+
+    function canReadDocumentData(data) {
+      return isMgmtOrAdmin() ||
+        (isActiveMember() && data.uploadedBy == request.auth.uid) ||
+        (data.associatedEntityType == 'company' && isActiveMember()) ||
+        (data.associatedEntityType in ['research', 'assessment'] && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Research Analyst', 'Technical Lead', 'Business Development Executive'])) ||
+        (data.associatedEntityType == 'opportunity' && isOpportunityReader()) ||
+        (data.associatedEntityType == 'proposal' && isProposalReader()) ||
+        (data.associatedEntityType == 'outreach' && isBDManagerOrAbove()) ||
+        (data.associatedEntityType == 'meeting' && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Technical Lead'])) ||
+        (data.associatedEntityType in ['handover', 'client'] && isDeliveryReader()) ||
+        (data.associatedEntityType == 'task' && isBDManagerOrAbove());
+    }
+
+    function canWriteDocumentModule(moduleType) {
+      return isMgmtOrAdmin() ||
+        (moduleType in ['company', 'task'] && isActiveMember()) ||
+        (moduleType in ['research', 'assessment'] && isResearchEditor()) ||
+        (moduleType == 'opportunity' && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive'])) ||
+        (moduleType == 'outreach' && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive'])) ||
+        (moduleType == 'meeting' && hasRole(['Administrator', 'Management', 'Business Development Manager', 'Business Development Executive', 'Technical Lead'])) ||
+        (moduleType == 'proposal' && isProposalEditor()) ||
+        (moduleType == 'handover' && isDeliveryEditor()) ||
+        (moduleType == 'client' && isClientAccountEditor());
+    }
+
+    function isValidDocument(data) {
+      return data.documentGroupId is string && isValidId(data.documentGroupId) &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+             data.originalFileName is string && data.originalFileName.size() >= 1 && data.originalFileName.size() <= 200 &&
+             data.fileExtension in ['docx', 'md', 'txt', 'pdf'] &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+             data.fileSize is number && data.fileSize > 0 && data.fileSize <= 26214400 &&
+             data.storagePath is string && data.storagePath.size() >= 10 && data.storagePath.size() <= 400 && data.storagePath.matches('^documents/[a-zA-Z0-9_\\-]+/[a-zA-Z0-9_\\-]+/v[0-9]+/[a-zA-Z0-9._\\-]+$') &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             isOptString(data, 'description', 2000) &&
+             isOptBoundedList(data, 'tags', 10) &&
+             (!('tags' in data) || data.tags.size() == 0 || data.tags[0] is string) &&
+             data.uploadedBy is string && isValidId(data.uploadedBy) &&
+             data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 120 &&
+             data.uploadedAt is timestamp &&
+             data.versionNumber is number && data.versionNumber >= 1 && data.versionNumber <= 999 &&
+             isOptString(data, 'parentDocumentId', 128) &&
+             data.isLatest is bool &&
+             isValidDocumentModule(data.associatedEntityType) &&
+             data.associatedEntityId is string && isValidId(data.associatedEntityId) &&
+             data.associatedEntityLabel is string && data.associatedEntityLabel.size() >= 1 && data.associatedEntityLabel.size() <= 200 &&
+             isOptString(data, 'companyId', 128) &&
+             isOptBoundedList(data, 'associations', 10) &&
+             data.accessClassification in ['Standard', 'Commercial', 'Delivery', 'Restricted'] &&
+             data.processingStatus in ['Pending', 'Processing', 'Completed', 'Failed'] &&
+             isOptString(data, 'processingError', 400) &&
+             isOptString(data, 'extractedText', 30000) &&
+             data.archived is bool &&
+             data.keys().hasAll([
+               'documentGroupId', 'fileName', 'originalFileName', 'fileExtension', 'mimeType',
+               'fileSize', 'storagePath', 'category', 'description', 'tags', 'uploadedBy',
+               'uploadedByName', 'uploadedAt', 'versionNumber', 'isLatest', 'associatedEntityType',
+               'associatedEntityId', 'associatedEntityLabel', 'associations', 'accessClassification',
+               'processingStatus', 'archived', 'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'documentGroupId', 'fileName', 'originalFileName', 'fileExtension', 'mimeType',
+               'fileSize', 'storagePath', 'category', 'description', 'tags', 'uploadedBy',
+               'uploadedByName', 'uploadedAt', 'versionNumber', 'parentDocumentId', 'isLatest',
+               'associatedEntityType', 'associatedEntityId', 'associatedEntityLabel', 'companyId',
+               'associations', 'accessClassification', 'processingStatus', 'processingError',
+               'extractedText', 'archived', 'createdBy', 'createdAt', 'updatedAt'
+             ]);
+    }
+
+    match /documents/{documentId} {
+      allow get: if isValidId(documentId) && canReadDocumentData(existing()) && (existing().archived == false || isAdmin());
+      allow list: if canReadDocumentData(resource.data) && (resource.data.archived == false || isAdmin());
+      allow create: if isValidId(documentId) &&
+        isValidDocument(incoming()) &&
+        hasValidCommonTimestampsCreate(incoming()) &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().uploadedAt == request.time &&
+        canWriteDocumentModule(incoming().associatedEntityType);
+      allow update: if isValidId(documentId) &&
+        isValidDocument(incoming()) &&
+        hasValidCommonTimestampsUpdate() &&
+        incoming().storagePath == existing().storagePath &&
+        incoming().documentGroupId == existing().documentGroupId &&
+        incoming().versionNumber == existing().versionNumber &&
+        incoming().fileExtension == existing().fileExtension &&
+        incoming().mimeType == existing().mimeType &&
+        incoming().fileSize == existing().fileSize &&
+        incoming().uploadedBy == existing().uploadedBy &&
+        incoming().uploadedAt == existing().uploadedAt &&
+        (
+          isAdmin() ||
+          (
+            (canWriteDocumentModule(existing().associatedEntityType) || existing().uploadedBy == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'description', 'tags', 'associations', 'isLatest',
+              'processingStatus', 'processingError', 'extractedText', 'archived', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(documentId) && isAdmin();
+    }
+
     match /audit_logs/{logId} {
       // Strictly restricted to Administrators and Management
       allow get, list: if isMgmtOrAdmin();
